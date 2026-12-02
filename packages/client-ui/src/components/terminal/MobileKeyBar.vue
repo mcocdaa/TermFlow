@@ -8,10 +8,10 @@
         type="button"
         class="mobile-key-btn mobile-key-btn--modifier"
         :disabled="disabled"
-        :aria-pressed="controller.state[key.id] !== 'off'"
+        :aria-pressed="modifierController.state[key.id] !== 'off'"
         @click="pressModifier(key.id)"
       >
-        {{ key.label }}<span v-if="controller.state[key.id] === 'sticky'" class="locked-indicator" :aria-label="t('terminal.mobileKeybar.locked')" />
+        {{ key.label }}<span v-if="modifierController.state[key.id] === 'sticky'" class="locked-indicator" :aria-label="t('terminal.mobileKeybar.locked')" />
       </button>
       <button type="button" class="mobile-key-btn" :disabled="disabled" @click="special('Escape')">Esc</button>
       <button type="button" class="mobile-key-btn" :disabled="disabled" @click="special('Tab')">Tab</button>
@@ -19,7 +19,7 @@
         type="button"
         class="mobile-key-btn"
         :disabled="disabled || !usablePrefix"
-        :aria-pressed="controller.state.prefix"
+        :aria-pressed="modifierController.state.prefix"
         :title="usablePrefix ? t('terminal.mobileKeybar.prefixReported', { prefix }) : t('terminal.mobileKeybar.prefixUnreported')"
         @click="sendPrefix"
       >
@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, watch } from 'vue'
 import { keyNotationBytes, type MobileModifierController, type ModifierKey } from '@termflow/client-core'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
@@ -65,6 +65,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ input: [bytes: Uint8Array] }>()
 const runtime = useClientRuntime()
+const modifierController = computed(() => reactive(props.controller))
 
 const modifierKeys: Array<{ id: ModifierKey; label: string }> = [
   { id: 'ctrl', label: 'Ctrl' },
@@ -86,24 +87,24 @@ function vibrate(ms = 12) {
 
 function pressModifier(key: ModifierKey) {
   vibrate(10)
-  props.controller.press(key)
+  modifierController.value.press(key)
 }
 
 function special(key: 'Escape' | 'Tab') {
   vibrate(12)
-  emit('input', props.controller.consume(key === 'Escape' ? '\u001b' : '\t'))
+  emit('input', modifierController.value.consume(key === 'Escape' ? '\u001b' : '\t'))
 }
 
 function sendPrefix() {
   if (!usablePrefix.value) return
   vibrate(12)
-  props.controller.activatePrefix()
+  modifierController.value.activatePrefix()
   emit('input', keyNotationBytes(props.prefix))
 }
 
 function sendArrow(sequence: string) {
   vibrate(12)
-  emit('input', props.controller.consume(sequence))
+  emit('input', modifierController.value.consume(sequence))
 }
 
 function sendInterrupt() {
@@ -118,23 +119,23 @@ function sendEof() {
 
 function sendEnter() {
   vibrate(12)
-  emit('input', props.controller.consume('\r'))
+  emit('input', modifierController.value.consume('\r'))
 }
 
 function sendChar(char: string) {
   vibrate(10)
-  emit('input', props.controller.consume(char))
+  emit('input', modifierController.value.consume(char))
 }
 
 function onKeydown() {
-  props.controller.reset()
+  modifierController.value.reset()
 }
 
 function onBlur() {
-  blurTimer = runtime.clock.setTimeout(() => props.controller.reset(), 1_000)
+  blurTimer = runtime.clock.setTimeout(() => modifierController.value.reset(), 1_000)
 }
 
-watch(() => props.resetKey, () => props.controller.reset())
+watch(() => props.resetKey, () => modifierController.value.reset())
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
@@ -145,6 +146,6 @@ onBeforeUnmount(() => {
   if (blurTimer !== null) runtime.clock.clearTimeout(blurTimer)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('blur', onBlur)
-  props.controller.reset()
+  modifierController.value.reset()
 })
 </script>

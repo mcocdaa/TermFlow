@@ -48,9 +48,9 @@ if (!existsSync(outputDir)) {
   mkdirSync(outputDir, { recursive: true });
 }
 
-const executablePath = '/home/mcocdaa/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome';
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
 const browser = await chromium.launch({
-  executablePath: existsSync(executablePath) ? executablePath : undefined,
+  executablePath: executablePath && existsSync(executablePath) ? executablePath : undefined,
   args: ['--no-sandbox', '--disable-setuid-sandbox'],
 });
 
