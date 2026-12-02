@@ -56,7 +56,7 @@
 //: Design preview for the rebuilt agent conversation window. Feeds the real
 //: history reducer with sample AG-UI frames so the shipped components render
 //: without any backend.
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import AgentApprovalCard from '../components/agent/AgentApprovalCard.vue'
 import AgentPartsList, { type AgentConversationPart } from '../components/agent/AgentPartsList.vue'
 import MobileKeyBar from '../components/terminal/MobileKeyBar.vue'
@@ -75,7 +75,7 @@ import {
 
 const { t, locale, toggleLocale } = useI18n()
 const authorization = useSensitiveAuthorization()
-const modifierController = new MobileModifierController()
+const modifierController = reactive(new MobileModifierController())
 const lastKeyInput = ref('')
 function handleKeyInput(bytes: Uint8Array) {
   lastKeyInput.value = new TextDecoder().decode(bytes)
