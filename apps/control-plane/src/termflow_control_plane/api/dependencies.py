@@ -84,7 +84,8 @@ def _required_scope(request: Request) -> str | None:
         return "terminal.write" if mutating else "terminal.read"
     if path == "/api/v1/dashboard":
         return "computers.read"
-    feature_registry = getattr(request.app.state, "feature_registry", None)
+    app = request.scope.get("app")
+    feature_registry = getattr(getattr(app, "state", None), "feature_registry", None)
     if feature_registry is not None:
         return cast(str | None, feature_registry.resolve_required_scope(path, request.method))
     return None
