@@ -1,47 +1,57 @@
-# TermFlow — Notes for Coding Agents
+# TermFlow — Coding Agent Guide
 
-本文件面向在 TermFlow 仓库中工作的 AI Coding Agent。用户文档见 [README.md](README.md)，协议与操作手册详见 [docs/](docs/)。
+User docs live in [README.md](README.md) and [README_CN.md](README_CN.md); living design contracts live under [docs/](docs/).
 
-## 1. Read First (必读指引)
+## 1. Architecture & Core-Plugin Boundary
 
-1. 先阅读 [架构说明](docs/architecture.md) 与 [协议文档](docs/protocol.md)；运维与故障排查见 [docs/operations.md](docs/operations.md) 和 [docs/troubleshooting.md](docs/troubleshooting.md)。
-2. TermFlow 架构分三层：
-   - **Computer A (Node)**：运行 tmux、本地工作目录与守护进程，主动向上建立长连接。
-   - **Control Plane B + Web C**：中继控制面 (FastAPI/ASGI) + 统一 Web 客户端。
-   - **Agent Broker**：OpenCode 后端接入、人工审批流与事件重放通道。
-3. 修改通信协议必须同步更新 `packages/protocol` 以及前端契约。
+Read [docs/architecture.md](docs/architecture.md), [docs/protocol.md](docs/protocol.md), and [docs/agent-broker.md](docs/agent-broker.md) before changing cross-layer behavior.
 
-## 2. Repository Rules & Constraints (核心契约与安全规则)
+- **Computer A (`apps/node`)**: Authoritative local `tmux` daemon connecting outbound to B via WebSocket/WSS. Disconnects or client closes must never terminate `tmux` sessions.
+- **Control Plane B (`apps/control-plane`)**: Core FastAPI relay, auth, device enrollment, and terminal routing (`termflow_control_plane/`).
+- **Agent Broker Plugin (`apps/control-plane/src/termflow_control_plane/plugins/agent_broker/`)**: First-party `BFeaturePlugin` owning Agent ORM tables, repositories, settings (`AgentBrokerSettings`), HTTP/SSE/MCP routers, durable deletion hooks (`DeletionLifecycleRegistry`), and the `AgentRuntimeBackend` protocol (with `OpenCodeRuntimeBackend` isolated inside the plugin).
+- **Clients (`packages/client-{contracts,core,ui}`, `apps/clients/{web,tauri}`)**: Pure TypeScript `client-core`, shared Vue UI, browser host, and native Tauri host.
 
-- **工作区一致性**：Node.js 使用根目录 npm workspace，Python 使用 uv workspace (`packages/protocol`, `apps/control-plane`, `apps/node`)。
-- **安全与凭据**：绝不提交 `TERMFLOW_ADMIN_TOKEN`、TOTP 密钥、SSH 私钥或用户终端会话持久化数据。
-- **终端会话保活**：连接断开与客户端关闭绝不可导致 tmux 会话或后台进程异常终止。
-- **多端发布规范**：Tauri 客户端、Web 客户端与后端容器镜像在 release 时统一受 tag 驱动。
+**Hard architectural invariants (machine-checked by `tests/test_architecture_boundaries.py`):**
+- Core modules under `termflow_control_plane/` (outside `plugins/agent_broker/`) must NEVER statically or dynamically import `plugins.agent_broker` or `mcp`, and must NEVER hardcode `opencode`.
+- Core resource deletes (`api/computers.py`, `api/terms.py`) notify plugins solely via `FeatureRegistry.deletion_hooks`; scope resolution delegates via `FeatureRegistry.resolve_required_scope`.
+- Never commit secrets (`TERMFLOW_ADMIN_TOKEN`, TOTP keys, SSH keys), host machine paths, mirror registry URLs in `uv.lock`/`package-lock.json`, or local `tmux` sockets.
 
-## 3. Essential Commands (核心研发命令)
+## 2. Contract & Workspace Rules
+
+- Python uses one root `uv` workspace (`packages/protocol`, `apps/control-plane`, `apps/node`); always pass `--frozen` to `uv sync` / `uv run` in verification scripts and keep `uv.lock` on public PyPI.
+- Clients use one root `npm` workspace (Node `22.x`, `npm@10.9.8`).
+- Any change to `packages/protocol` or public Pydantic API models requires regenerating and verifying TypeScript contracts:
+  - `npm run contracts:generate`
+  - `npm run contracts:check`
+
+## 3. Verification Commands
 
 ```bash
-# 环境同步
-uv sync --all-packages                 # 同步 Python workspace 依赖
-npm install                            # 安装 npm workspace 依赖
+# Sync workspaces
+uv sync --frozen --all-packages
+npm ci
 
-# 代码检查与格式化
-uv run ruff check .                    # 后端 Ruff 检查
-uv run ruff format --check .           # 后端格式校验
-uv run mypy packages/protocol apps/    # 强类型检查
+# Architecture & host-path boundary guard
+uv run --frozen --all-packages python -m pytest -q tests/test_architecture_boundaries.py
 
-# 测试套件
-uv run pytest                          # 后端单元与协议测试
-npm run typecheck                      # 客户端类型检查
-npm run test                           # 前端单元测试
+# Backend tests, lint, format, strict typecheck
+uv run --frozen --all-packages python -m pytest -q
+uv run --frozen --all-packages ruff check .
+uv run --frozen --all-packages ruff format --check .
+uv run --frozen --all-packages mypy packages/protocol/src apps/control-plane/src apps/node/src
 
-# 构建与验证
-./scripts/verify.sh                    # 统一验证脚本
+# Client contracts, tests, typecheck, build
+npm run contracts:check
+npm run test:run
+npm run typecheck
+npm run build --workspaces --if-present
+
+# Full release-grade local gate (requires Node 22.x + Docker)
+./scripts/verify.sh
 ```
 
-## 4. Verification Checklist (提交前自检)
+## 4. Pre-Commit Checklist
 
-- [ ] uv run pytest 与 npm test 全量通过
-- [ ] Ruff 与 mypy 检查全绿无警告
-- [ ] 涉及协议修改时已同步更新前后端契约定义
-- [ ] 确保未跟踪本地 tmux 临时 socket 或会话日志
+- [ ] `tests/test_architecture_boundaries.py` passes (0 core-plugin leaks, 0 host paths).
+- [ ] `npm run contracts:check`, backend `pytest`/`ruff`/`mypy`, and client tests/build are green.
+- [ ] `docs/operations.md` / `docs/architecture.md` / `docs/agent-broker.md` updated if public behavior changed.
