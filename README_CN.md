@@ -164,7 +164,7 @@ docker exec --user termflow termflow-node termflow status demo --json
 | [docs/operations.md](docs/operations.md) | 部署与恢复：生产环境部署、版本升级、数据卷备份与 TOTP 恢复流程 |
 | [docs/github-actions.md](docs/github-actions.md) | 构建与发布：CI/CD 流水线、多平台安装包构建矩阵与 GHCR 镜像发布 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 排障指南：`tmux` 独立 Socket、WebSocket 握手及容器权限常见问题排查 |
-| [docs/superpowers/README.md](docs/superpowers/README.md) | 设计与实施记录：架构演进规格说明与工程实施档案 |
+| [docs/agent-broker.md](docs/agent-broker.md) | Agent Broker 插件边界、运行时适配协议、审批流、保留上限与可恢复清理契约 |
 
 ## 📄 许可证
 

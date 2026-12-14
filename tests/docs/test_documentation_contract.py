@@ -25,9 +25,12 @@ def test_operator_docs_keep_current_boundaries_install_and_native_contracts() ->
         "operations.md",
         "github-actions.md",
         "troubleshooting.md",
+        "agent-broker.md",
     ):
         assert name in readme
-    assert "docs/superpowers/README.md" in readme
+    assert not Path("docs/superpowers").exists()
+    assert not Path("docs/rules").exists()
+    assert not Path("docs/product_research_and_plan.md").exists()
     assert ".env.example" in Path("docs/operations.md").read_text()
     architecture = Path("docs/architecture.md").read_text()
     for network_contract in (
