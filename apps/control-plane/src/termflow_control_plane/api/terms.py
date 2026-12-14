@@ -1,12 +1,11 @@
 """Online tmux Term management."""
 
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from termflow_protocol import TermRenameRequest, TermSummary
 
-from termflow_control_plane.api.agent_cleanup import pending_response
 from termflow_control_plane.api.dashboard import term_summary
 from termflow_control_plane.api.dependencies import (
     get_command_router,
@@ -21,27 +20,9 @@ from termflow_control_plane.connections.registry import (
 )
 from termflow_control_plane.errors import TermFlowError
 from termflow_control_plane.persistence.repositories import RepositoryBundle
-from termflow_control_plane.plugins.agent_broker.cleanup import create_deletion_manifest
 from termflow_control_plane.routing.router import CommandRouter
 
 router = APIRouter(prefix="/api/v1/terms", tags=["terms"])
-
-
-async def cancel_agent_watches_for_term(
-    repositories: RepositoryBundle,
-    term_id: UUID,
-) -> int:
-    """Cancel active Agent watches for every binding of a Term (plan §17).
-
-    Runs BEFORE the Term row is deleted so cancellation is visible in the
-    database even if the deletion path later fails.
-    """
-    cancelled = 0
-    for binding in await repositories.agent_bindings.list_for_term(term_id):
-        for watch in await repositories.watches.list_for_binding(binding.id):
-            if await repositories.watches.cancel(watch.id) is not None:
-                cancelled += 1
-    return cancelled
 
 
 @router.delete(
@@ -55,16 +36,15 @@ async def delete_term(
     repositories: Annotated[RepositoryBundle, Depends(get_repositories)],
     registry: Annotated[LiveInstanceRegistry, Depends(get_registry)],
 ) -> Response:
+    deletion_hooks = http_request.app.state.feature_registry.deletion_hooks
     if await repositories.instances.get(instance_id) is None:
-        job = await repositories.cleanup_jobs.get_by_target(
-            target_kind="term", target_ref=str(instance_id)
+        existing = await deletion_hooks.on_missing_target(
+            http_request,
+            target_kind="term",
+            target_id=instance_id,
         )
-        if job is not None:
-            return (
-                Response(status_code=204)
-                if job.state == "completed"
-                else pending_response(http_request, job.id)
-            )
+        if existing is not None:
+            return cast(Response, existing)
         raise TermFlowError("instance_not_found", 404, "The Term does not exist.")
     try:
         await registry.begin_retirement(instance_id)
@@ -74,12 +54,13 @@ async def delete_term(
         raise TermFlowError("instance_not_found", 404, "The Term does not exist.") from exc
 
     try:
-        # Plan §15/§17: cancel Agent watches and write the durable cleanup
-        # tombstone BEFORE deleting the parent, so the job survives the
-        # deletion (SET NULL) and cleanup is retried until confirmed.
-        await cancel_agent_watches_for_term(repositories, instance_id)
-        job = await create_deletion_manifest(
-            repositories, target_kind="term", target_id=instance_id, term_ids=[instance_id]
+        # Notify registered feature plugins before deleting the parent so any
+        # durable plugin cleanup state is persisted ahead of cascade deletes.
+        deferred_response = await deletion_hooks.on_before_delete(
+            http_request,
+            target_kind="term",
+            target_id=instance_id,
+            term_ids=(instance_id,),
         )
         deleted = await repositories.instances.delete(instance_id)
     except BaseException:
@@ -97,7 +78,7 @@ async def delete_term(
         "ok",
         None,
     )
-    return pending_response(http_request, job.id)
+    return deferred_response if deferred_response is not None else Response(status_code=204)
 
 
 @router.patch(

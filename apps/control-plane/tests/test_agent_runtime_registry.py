@@ -19,10 +19,7 @@ import pytest
 import pytest_asyncio
 from pydantic import SecretStr
 from sqlalchemy.exc import SQLAlchemyError
-from termflow_control_plane.config import Settings
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.models import AgentBinding
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackendCapabilities,
     CancelScope,
@@ -50,6 +47,13 @@ from termflow_control_plane.plugins.agent_broker.agent.runtime_supervisor import
     SupervisorConnector,
 )
 from termflow_control_plane.plugins.agent_broker.agent.stream_hub import AgentStreamHub
+from termflow_control_plane.plugins.agent_broker.config import (
+    AgentBrokerSettings as Settings,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentBinding
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 from termflow_control_plane.plugins.protocol import (
     BackendOperationOutcome,
     BackendOperationResult,
@@ -100,6 +104,11 @@ async def repositories(tmp_path) -> RepositoryBundle:
         yield bundle
     finally:
         await database.dispose()
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return Settings()
 
 
 @pytest.fixture

@@ -63,8 +63,6 @@ from termflow_protocol.mcp import (
 from termflow_control_plane.auth.epoch import persisted_authentication_epoch
 from termflow_control_plane.connections.registry import CapabilityUnavailable
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import ApprovalRequest
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.approval_audit import (
     ApprovalAuditWriter,
 )
@@ -81,6 +79,10 @@ from termflow_control_plane.plugins.agent_broker.agent.terminal_ports import (
     TerminalObservationPort,
 )
 from termflow_control_plane.plugins.agent_broker.auth import AgentTokenPrincipal
+from termflow_control_plane.plugins.agent_broker.persistence.models import ApprovalRequest
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 from termflow_control_plane.routing.router import CommandRouter
 
 logger = logging.getLogger(__name__)

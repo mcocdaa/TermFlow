@@ -51,7 +51,7 @@ class DataClass(StrEnum):
     MEMORY_FACTS = "memory_facts"
     APPROVAL_AUDIT_METADATA = "approval_audit_metadata"
     DEBUG_DIAGNOSTICS = "debug_diagnostics"
-    OPENCODE_VOLUME = "opencode_volume"
+    RUNTIME_VOLUME = "runtime_volume"
     CONTAINER_LOGS = "container_logs"
     CLEANUP_TOMBSTONE = "cleanup_tombstone"
 
@@ -61,7 +61,7 @@ class RetentionPolicy:
     """Retention and storage ceiling for one §16.1 data class.
 
     ``retention`` is ``None`` only when the ceiling is governed by an explicit
-    product policy (the OpenCode volume follows the conversation policy rather
+    product policy (the runtime volume follows the conversation policy rather
     than a fixed B default). ``raw_storage`` is ``False`` wherever the raw form
     of the data class is never persisted (raw pane streams, metadata
     only, or hash/redacted text); ``redacted`` marks classes whose content must
@@ -125,9 +125,9 @@ RETENTION_MATRIX: dict[DataClass, RetentionPolicy] = {
         redacted=True,
         raw_storage=False,
     ),
-    # §16.1: OpenCode volume retention is governed by the conversation policy.
-    DataClass.OPENCODE_VOLUME: RetentionPolicy(
-        data_class=DataClass.OPENCODE_VOLUME,
+    # Runtime volume retention is governed by the conversation policy.
+    DataClass.RUNTIME_VOLUME: RetentionPolicy(
+        data_class=DataClass.RUNTIME_VOLUME,
         retention=None,
         raw_storage=True,
     ),

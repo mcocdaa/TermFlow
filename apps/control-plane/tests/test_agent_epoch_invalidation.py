@@ -3,10 +3,10 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi.testclient import TestClient
-from termflow_control_plane.persistence.models import AgentBinding
 from termflow_control_plane.plugins.agent_broker.agent.runtime_registry import (
     RuntimeShutdownError,
 )
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentBinding
 
 
 def _profile(client: TestClient, headers: dict[str, str]) -> UUID:

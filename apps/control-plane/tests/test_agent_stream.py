@@ -101,7 +101,7 @@ def _event_cursor(client: TestClient) -> AgentEventCursor:
     """The canonical append path bound to the app's hub publish hook."""
     state = client.app.state
     return AgentEventCursor(
-        state.repositories.agent_events,
+        state.agent_repositories.agent_events,
         state.session_factory,
         publisher=state.agent_stream_hub.publish,
     )
@@ -136,7 +136,7 @@ def _current_auth_epoch(client: TestClient) -> int:
 
 def _set_binding_status(client: TestClient, binding_id: UUID, status: str) -> None:
     client.portal.call(
-        client.app.state.repositories.agent_bindings.set_status,
+        client.app.state.agent_repositories.agent_bindings.set_status,
         binding_id,
         status,
     )
@@ -195,7 +195,7 @@ class _GeneratorStream:
         self._client = client
         state = client.app.state
         self.hub = state.agent_stream_hub
-        self.repositories = state.repositories
+        self.repositories = state.agent_repositories
         self.event_cursor = _event_cursor(client)
         self.conversation_id = conversation_id
         self.binding_id = binding_id
@@ -207,7 +207,9 @@ class _GeneratorStream:
         self._frames_holder: list[str] | None = None
 
     def __enter__(self) -> _GeneratorStream:
-        from termflow_control_plane.api.agent_stream import stream_events_generator
+        from termflow_control_plane.plugins.agent_broker.api.agent_stream import (
+            stream_events_generator,
+        )
 
         client = self._client
         holder = client.portal.call(list)

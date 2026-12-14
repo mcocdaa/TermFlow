@@ -24,9 +24,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from termflow_control_plane.api.agent_cleanup import existing_deletion_response, pending_response
 from termflow_control_plane.api.dependencies import (
-    get_repositories,
     get_session_factory,
     require_admin,
     require_fresh_admin,
@@ -34,19 +32,7 @@ from termflow_control_plane.api.dependencies import (
 from termflow_control_plane.auth.context import AdminAuthContext
 from termflow_control_plane.auth.tokens import hash_token, issue_token
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import (
-    AgentBinding,
-    AgentProfile,
-    AgentProviderDisclosureAcceptance,
-    AgentRuntimeBinding,
-    AgentToken,
-    PanePolicy,
-)
-from termflow_control_plane.persistence.repositories import (
-    AgentProfileNameConflict,
-    RepositoryBundle,
-    decode_scopes,
-)
+from termflow_control_plane.persistence.repositories import decode_scopes
 from termflow_control_plane.plugins.agent_broker.agent.permissions import ApprovalPolicy
 from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
     ProviderCatalog,
@@ -59,7 +45,28 @@ from termflow_control_plane.plugins.agent_broker.agent.provisioning import (
 from termflow_control_plane.plugins.agent_broker.agent.runtime_registry import (
     RuntimeShutdownError,
 )
+from termflow_control_plane.plugins.agent_broker.api.agent_cleanup import (
+    existing_deletion_response,
+    pending_response,
+)
+from termflow_control_plane.plugins.agent_broker.api.dependencies import (
+    get_agent_repositories as get_repositories,
+)
 from termflow_control_plane.plugins.agent_broker.cleanup import create_deletion_manifest
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentBinding,
+    AgentProfile,
+    AgentProviderDisclosureAcceptance,
+    AgentRuntimeBinding,
+    AgentToken,
+    PanePolicy,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentProfileNameConflict,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -722,8 +729,10 @@ async def _validate_server_runtime_assignment(
     # retained, but an identity change must use the reference deployment's
     # server policy rather than arbitrary client strings.
     unchanged = runtime_ref == binding.runtime_ref and capability_ref == binding.capability_ref
+    runtime_backend = getattr(request.app.state, "agent_runtime_backend", None)
+    default_runtime_ref = getattr(runtime_backend, "default_runtime_ref", "opencode-agent")
     reference_assignment = (
-        runtime_ref == "opencode-agent" and capability_ref == f"termflow-mcp:{binding.id}"
+        runtime_ref == default_runtime_ref and capability_ref == f"termflow-mcp:{binding.id}"
     )
     if not unchanged and not reference_assignment:
         raise TermFlowError(
@@ -1205,7 +1214,9 @@ async def delete_agent_profile(
     and the request fails with ``deletion_pending`` while the tombstone
     keeps retrying.
     """
-    from termflow_control_plane.api.agent_conversations import get_agent_runtime_registry
+    from termflow_control_plane.plugins.agent_broker.api.agent_conversations import (
+        get_agent_runtime_registry,
+    )
     from termflow_control_plane.plugins.agent_broker.plugin import (
         BackendRuntimeUnavailableError,
         delete_binding_backend_sessions,
@@ -1722,7 +1733,9 @@ async def delete_agent_binding(
     proven, the rows stay and the request fails with ``deletion_pending``
     while the tombstone keeps retrying.
     """
-    from termflow_control_plane.api.agent_conversations import get_agent_runtime_registry
+    from termflow_control_plane.plugins.agent_broker.api.agent_conversations import (
+        get_agent_runtime_registry,
+    )
     from termflow_control_plane.plugins.agent_broker.plugin import (
         BackendRuntimeUnavailableError,
         delete_binding_backend_sessions,

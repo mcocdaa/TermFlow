@@ -6,14 +6,14 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from termflow_control_plane.agent_contracts import AgentProfileConfig
-from termflow_control_plane.config import Settings
 from termflow_control_plane.errors import TermFlowError
 from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
     ProviderCatalog,
     ProviderCatalogEntry,
     canonicalize_profile_config,
 )
+from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings
+from termflow_control_plane.plugins.agent_broker.contracts import AgentProfileConfig
 
 CANONICAL_CONFIG = '{"model_id":"deepseek-v4-flash","provider_id":"deepseek"}'
 
@@ -34,9 +34,8 @@ def _catalog_entry(**overrides: object) -> ProviderCatalogEntry:
     return ProviderCatalogEntry(**values)  # type: ignore[arg-type]
 
 
-def _complete_settings(**overrides: object) -> Settings:
+def _complete_settings(**overrides: object) -> AgentBrokerSettings:
     values: dict[str, object] = {
-        "admin_token": "admin-token-that-is-long-enough-for-tests",
         "agent_provider_deepseek_endpoint_origin": "https://api.deepseek.com",
         "agent_provider_deepseek_model_ids": ("deepseek-v4-flash",),
         "agent_provider_deepseek_region": "global",
@@ -47,7 +46,7 @@ def _complete_settings(**overrides: object) -> Settings:
         "agent_provider_deepseek_policy_version": "2026-08-01",
     }
     values.update(overrides)
-    return Settings(**values)  # type: ignore[arg-type]
+    return AgentBrokerSettings(**values)  # type: ignore[arg-type]
 
 
 def _assert_stable_error(call, code: str, status_code: int = 422) -> TermFlowError:
@@ -297,8 +296,7 @@ def test_fingerprint_includes_credential_source_name_but_no_credential() -> None
 def test_settings_catalog_is_fail_closed_until_disclosure_is_complete(
     no_training: bool | None,
 ) -> None:
-    incomplete = Settings(
-        admin_token="admin-token-that-is-long-enough-for-tests",
+    incomplete = AgentBrokerSettings(
         agent_provider_deepseek_region="global",
         agent_provider_deepseek_retention_terms="no more than 30 days",
         agent_provider_deepseek_retention_version="2026-09-01",
@@ -313,7 +311,7 @@ def test_settings_catalog_is_fail_closed_until_disclosure_is_complete(
 
 
 def test_provider_policy_version_has_no_default_claim() -> None:
-    settings = Settings(admin_token="admin-token-that-is-long-enough-for-tests")
+    settings = AgentBrokerSettings()
 
     assert settings.agent_provider_deepseek_policy_version is None
 
@@ -456,7 +454,9 @@ def test_profile_api_create_stores_canonical_config_without_server_disclosure(
     assert "OPENAI_API_KEY" not in response.text
 
     profile_id = UUID(response.json()["profile_id"])
-    stored = client.portal.call(client.app.state.repositories.agent_profiles.get_by_id, profile_id)
+    stored = client.portal.call(
+        client.app.state.agent_repositories.agent_profiles.get_by_id, profile_id
+    )
     assert stored is not None
     assert stored.config == CANONICAL_CONFIG
 
@@ -486,7 +486,9 @@ def test_profile_api_update_stores_canonical_config(
     assert updated.status_code == 200, updated.text
     expected = '{"model_id":"deepseek-reasoner","provider_id":"deepseek"}'
     assert updated.json()["config"] == expected
-    stored = client.portal.call(client.app.state.repositories.agent_profiles.get_by_id, profile_id)
+    stored = client.portal.call(
+        client.app.state.agent_repositories.agent_profiles.get_by_id, profile_id
+    )
     assert stored is not None
     assert stored.config == expected
 

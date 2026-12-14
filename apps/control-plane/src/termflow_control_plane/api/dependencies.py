@@ -31,32 +31,6 @@ def get_settings(request: Request) -> Settings:
     return cast(Settings, request.app.state.settings)
 
 
-def require_agent_schema(request: Request) -> None:
-    """Fence every functional Agent API while its schema is unavailable."""
-
-    if not getattr(request.app.state, "agent_schema_ready", True):
-        raise TermFlowError(
-            "recovery_failed",
-            503,
-            "Agent recovery is incomplete.",
-        )
-
-
-async def require_cleanup_helper(
-    settings: Annotated[Settings, Depends(get_settings)],
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> None:
-    supplied = _raw_bearer(credentials)
-    expected = settings.agent_cleanup_helper_token
-    if (
-        expected is None
-        or not expected.get_secret_value()
-        or secret_text_matches(supplied, settings.admin_token.get_secret_value())
-        or not secret_text_matches(supplied, expected.get_secret_value())
-    ):
-        raise TermFlowError("unauthorized", 401, "Cleanup helper authentication is required.")
-
-
 def get_repositories(request: Request) -> RepositoryBundle:
     return cast(RepositoryBundle, request.app.state.repositories)
 
@@ -108,16 +82,11 @@ def _required_scope(request: Request) -> str | None:
         return "computers.write" if mutating else "computers.read"
     if path.startswith("/api/v1/terms"):
         return "terminal.write" if mutating else "terminal.read"
-    if path.startswith("/api/v1/agent/admin"):
-        return "agent.admin"
-    if path.startswith("/api/v1/agent/conversations"):
-        return "agent.conversations.write" if mutating else "agent.conversations.read"
-    if path.startswith("/api/v1/agent/approvals"):
-        return "agent.conversations.write" if mutating else "agent.conversations.read"
-    if path.startswith("/api/v1/agent/stream"):
-        return "agent.conversations.read"
     if path == "/api/v1/dashboard":
         return "computers.read"
+    feature_registry = getattr(request.app.state, "feature_registry", None)
+    if feature_registry is not None:
+        return cast(str | None, feature_registry.resolve_required_scope(path, request.method))
     return None
 
 
@@ -235,7 +204,7 @@ async def require_fresh_admin(
     context = await require_admin(request, response, credentials, settings, sessions, repositories)
     if not context.is_fresh(
         now=datetime.now(UTC),
-        maximum_age=timedelta(seconds=settings.agent_sensitive_action_max_age_seconds),
+        maximum_age=timedelta(seconds=settings.sensitive_action_max_age_seconds),
     ):
         raise TermFlowError(
             "sensitive_action_reauthentication_required",

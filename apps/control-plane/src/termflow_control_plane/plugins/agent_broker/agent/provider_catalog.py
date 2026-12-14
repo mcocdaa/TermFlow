@@ -11,11 +11,11 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
-from termflow_control_plane.agent_contracts import AgentProfileConfig
 from termflow_control_plane.errors import TermFlowError
+from termflow_control_plane.plugins.agent_broker.contracts import AgentProfileConfig
 
 if TYPE_CHECKING:
-    from termflow_control_plane.config import Settings
+    from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings
 
 
 _INVALID_PROFILE_CONFIG = "The Agent Profile config is invalid."
@@ -143,7 +143,7 @@ class ProviderCatalog:
         self._entries = validated
 
     @classmethod
-    def from_settings(cls, settings: Settings) -> ProviderCatalog:
+    def from_settings(cls, settings: AgentBrokerSettings) -> ProviderCatalog:
         """Build the reference DeepSeek entry only with complete verified policy."""
 
         normalized_model_ids: list[str] = []

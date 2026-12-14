@@ -12,14 +12,16 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
-from termflow_control_plane.persistence.models import AgentCleanupJob
-from termflow_control_plane.persistence.repositories import (
-    CleanupJobRepository,
-    RepositoryBundle,
-)
 from termflow_control_plane.plugins.agent_broker.agent.inbox import (
     InboxDeliveryStateMachine,
     InboxEnvelope,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentCleanupJob
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    CleanupJobRepository,
 )
 from termflow_control_plane.plugins.agent_broker.plugin import (
     CLEANUP_TARGET_KINDS,
@@ -103,7 +105,7 @@ def test_recovery_completes_term_tombstone_with_plugin_handlers(
     term_id, binding_id = _seed_binding(client, admin_headers, provision_term)
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         conversation = await repositories.agent_conversations.create(
             binding_id=binding_id, title="sweep"
         )
@@ -148,7 +150,7 @@ def test_cleanup_retry_first_sweep_recovers_unhandled_jobs(
     retry backoff; ordinary sweeps still honor the backoff."""
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         job = await repositories.cleanup_jobs.create(
             target_kind="term",
@@ -187,7 +189,7 @@ def test_run_agent_recovery_cleanup_failure_still_records_attempt_and_continues(
     for the step-3 extraction into run_cleanup_retry)."""
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         failing = await repositories.cleanup_jobs.create(
             target_kind="conversation",
@@ -233,7 +235,7 @@ async def test_recovery_skips_jobs_awaiting_helper_confirmation(
     or a backoff onto the job or the external receipt."""
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         job, owner = await repositories.cleanup_jobs.create_manifest(
             target_kind="conversation",
@@ -267,7 +269,7 @@ async def test_cleanup_retry_never_invokes_handlers_for_helper_only_jobs(
     client: TestClient,
 ) -> None:
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         job, owner = await repositories.cleanup_jobs.create_manifest(
             target_kind="conversation",
@@ -302,7 +304,7 @@ async def test_record_attempt_preserves_helper_receipt_state(client: TestClient)
     deployment-confirmed receipt keeps its own pending evidence state."""
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         job, owner = await repositories.cleanup_jobs.create_manifest(
             target_kind="conversation",
@@ -346,7 +348,7 @@ async def test_mixed_job_confirms_internal_work_then_waits_for_help(
     once only the helper-confirmed receipt remains."""
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         job, owner = await repositories.cleanup_jobs.create_manifest(
             target_kind="conversation",
@@ -401,7 +403,7 @@ def test_run_agent_recovery_fences_inbox_then_runs_then_cleanup(
     term_id, binding_id = _seed_binding(client, admin_headers, provision_term)
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         conversation = await repositories.agent_conversations.create(
             binding_id=binding_id, title="order"
@@ -464,7 +466,7 @@ def test_run_agent_recovery_counts_reconciled_inbox_envelopes(
     _, binding_id = _seed_binding(client, admin_headers, provision_term)
 
     async def scenario() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         now = datetime.now(UTC)
         conversation = await repositories.agent_conversations.create(
             binding_id=binding_id, title="reconciled"

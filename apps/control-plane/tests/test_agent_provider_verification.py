@@ -10,8 +10,7 @@ from uuid import UUID, uuid4
 import pytest_asyncio
 from sqlalchemy import select
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.models import AgentEvent
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.agui_projection import AgentEventProjector
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackendCapabilities,
@@ -30,6 +29,10 @@ from termflow_control_plane.plugins.agent_broker.agent.turns import (
     BackendEventScope,
     BackendNotification,
     NotificationPayload,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentEvent
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_protocol.agent import AgentEventKind
 

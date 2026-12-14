@@ -15,12 +15,14 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from termflow_control_plane.agent_contracts import RETENTION_MATRIX, DataClass
-from termflow_control_plane.persistence.models import AgentEvent, AgentMessage
-from termflow_control_plane.persistence.repositories import (
+from termflow_control_plane.plugins.agent_broker.contracts import RETENTION_MATRIX, DataClass
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentEvent, AgentMessage
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
     AGENT_ASSEMBLY_CHECKPOINT_RETENTION,
     AGENT_FINAL_TIMELINE_RETENTION,
-    RepositoryBundle,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 
@@ -58,7 +60,7 @@ async def _seed_conversation(
     client: TestClient,
     binding_id: UUID,
 ) -> UUID:
-    repositories: RepositoryBundle = client.app.state.repositories
+    repositories: RepositoryBundle = client.app.state.agent_repositories
     conversation = await repositories.agent_conversations.create(
         binding_id=binding_id,
         title="purge-test",
@@ -117,7 +119,7 @@ async def _seed_message(
 
 
 async def _purge(client: TestClient, *, now: datetime) -> dict[str, int]:
-    repositories: RepositoryBundle = client.app.state.repositories
+    repositories: RepositoryBundle = client.app.state.agent_repositories
     return await repositories.purge_expired(now=now)
 
 

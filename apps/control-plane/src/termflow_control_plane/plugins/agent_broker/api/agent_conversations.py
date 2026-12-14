@@ -21,20 +21,11 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from termflow_protocol.agent import MAX_AGENT_TEXT_BYTES, validate_agent_text
 
-from termflow_control_plane.api.agent_cleanup import existing_deletion_response, pending_response
 from termflow_control_plane.api.dependencies import (
-    get_repositories,
     require_admin,
     require_fresh_admin,
 )
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import (
-    AgentBinding,
-    AgentConversation,
-    AgentEvent,
-    AgentMessage,
-)
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.agui_projection import (
     WIRE_AGUI,
     WIRE_CANONICAL,
@@ -50,7 +41,23 @@ from termflow_control_plane.plugins.agent_broker.agent.runtime_registry import (
 )
 from termflow_control_plane.plugins.agent_broker.agent.stream_hub import binding_is_closed
 from termflow_control_plane.plugins.agent_broker.agent.turns import BackendOutcome
+from termflow_control_plane.plugins.agent_broker.api.agent_cleanup import (
+    existing_deletion_response,
+    pending_response,
+)
+from termflow_control_plane.plugins.agent_broker.api.dependencies import (
+    get_agent_repositories as get_repositories,
+)
 from termflow_control_plane.plugins.agent_broker.cleanup import create_deletion_manifest
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentBinding,
+    AgentConversation,
+    AgentEvent,
+    AgentMessage,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 router = APIRouter(
     prefix="/api/v1/agent/conversations",

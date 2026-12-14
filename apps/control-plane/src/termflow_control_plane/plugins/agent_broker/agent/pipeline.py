@@ -59,15 +59,6 @@ from termflow_protocol.agent import (
     WatchTriggeredInput,
 )
 
-from termflow_control_plane.persistence.models import (
-    AgentEvent,
-    AgentInboxItem,
-    AgentRun,
-)
-from termflow_control_plane.persistence.models import (
-    BackendConversationRef as BackendConversationRefRow,
-)
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackend,
     AgentBackendCapabilities,
@@ -107,6 +98,17 @@ from termflow_control_plane.plugins.agent_broker.agent.turns import (
     CreateBackendConversation,
     ProviderRef,
     TurnPartTrust,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentEvent,
+    AgentInboxItem,
+    AgentRun,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    BackendConversationRef as BackendConversationRefRow,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_control_plane.plugins.protocol import RuntimeRef
 

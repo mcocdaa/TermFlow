@@ -11,10 +11,12 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.permissions import (
     ApprovalArgsHashInput,
     canonical_hash,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 ADMIN_TOKEN = "admin-token-that-is-long-enough-for-tests"
@@ -111,7 +113,7 @@ def _seed_approval(
     expires_at: datetime | None = None,
     auth_epoch: int = 1,
 ) -> UUID:
-    repositories: RepositoryBundle = client.app.state.repositories
+    repositories: RepositoryBundle = client.app.state.agent_repositories
 
     async def _create() -> UUID:
         approval = await repositories.approvals.create(

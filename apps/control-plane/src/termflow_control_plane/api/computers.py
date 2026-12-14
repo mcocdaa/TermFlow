@@ -1,19 +1,17 @@
 """Computer list and display-name management."""
 
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from termflow_protocol import ComputerListResponse, ComputerRenameRequest, ComputerSummary
 
-from termflow_control_plane.api.agent_cleanup import pending_response
 from termflow_control_plane.api.dashboard import computer_summaries
 from termflow_control_plane.api.dependencies import (
     get_registry,
     get_repositories,
     require_admin,
 )
-from termflow_control_plane.api.terms import cancel_agent_watches_for_term
 from termflow_control_plane.connections.registry import (
     InstanceOnline,
     InstanceRetired,
@@ -21,7 +19,6 @@ from termflow_control_plane.connections.registry import (
 )
 from termflow_control_plane.errors import TermFlowError
 from termflow_control_plane.persistence.repositories import RepositoryBundle
-from termflow_control_plane.plugins.agent_broker.cleanup import create_deletion_manifest
 
 router = APIRouter(prefix="/api/v1/computers", tags=["computers"])
 
@@ -90,16 +87,15 @@ async def delete_computer(
     registry: Annotated[LiveInstanceRegistry, Depends(get_registry)],
 ) -> Response:
     installation = await repositories.installations.get(installation_id)
+    deletion_hooks = http_request.app.state.feature_registry.deletion_hooks
     if installation is None or installation.revoked_at is not None:
-        job = await repositories.cleanup_jobs.get_by_target(
-            target_kind="installation", target_ref=str(installation_id)
+        existing = await deletion_hooks.on_missing_target(
+            http_request,
+            target_kind="installation",
+            target_id=installation_id,
         )
-        if job is not None:
-            return (
-                Response(status_code=204)
-                if job.state == "completed"
-                else pending_response(http_request, job.id)
-            )
+        if existing is not None:
+            return cast(Response, existing)
         raise TermFlowError("computer_not_found", 404, "The Computer does not exist.")
 
     instances = [
@@ -108,6 +104,7 @@ async def delete_computer(
         if instance.installation_id == installation_id
     ]
     retired: list[UUID] = []
+    deferred_response: Response | None = None
     try:
         for instance in instances:
             try:
@@ -126,17 +123,13 @@ async def delete_computer(
                 ) from exc
             retired.append(instance.id)
 
-        # Plan §15/§17: cancel Agent watches for every Term on this Computer
-        # and write the durable installation cleanup tombstone BEFORE the
-        # parent is deleted, so the job survives (SET NULL) and cleanup is
-        # retried until confirmed.
-        for instance in instances:
-            await cancel_agent_watches_for_term(repositories, instance.id)
-        job = await create_deletion_manifest(
-            repositories,
+        # Notify registered feature plugins before deleting the parent so any
+        # durable plugin cleanup state is persisted ahead of cascade deletes.
+        deferred_response = await deletion_hooks.on_before_delete(
+            http_request,
             target_kind="installation",
             target_id=installation_id,
-            term_ids=[instance.id for instance in instances],
+            term_ids=tuple(instance.id for instance in instances),
         )
         deleted = await repositories.installations.delete(installation_id)
         if not deleted:
@@ -146,4 +139,4 @@ async def delete_computer(
             await registry.cancel_retirement(instance_id)
 
     await repositories.audit.record("computer.delete", None, None, None, "ok", None)
-    return pending_response(http_request, job.id)
+    return deferred_response if deferred_response is not None else Response(status_code=204)

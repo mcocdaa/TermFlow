@@ -46,8 +46,6 @@ from uuid import UUID
 
 from termflow_protocol.agent import AgentEventKind
 
-from termflow_control_plane.persistence.models import AgentRun
-from termflow_control_plane.persistence.repositories import AgentRunRepository
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackendCapabilities,
 )
@@ -55,6 +53,8 @@ from termflow_control_plane.plugins.agent_broker.agent.turns import (
     BackendNotification,
     BackendOutcome,
 )
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentRun
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import AgentRunRepository
 
 # Explicit backend-declared run boundary events.
 _START_EVENT = AgentEventKind.RUN_STARTED

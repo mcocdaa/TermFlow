@@ -14,7 +14,7 @@ from typing import Annotated, Literal, TypeAliasType, Union, get_args, get_origi
 from uuid import UUID
 
 from pydantic import BaseModel
-from termflow_control_plane.api.agent_admin import (
+from termflow_control_plane.plugins.agent_broker.api.agent_admin import (
     AgentBindingCreateRequest,
     AgentBindingDetailResponse,
     AgentBindingListResponse,
@@ -39,20 +39,22 @@ from termflow_control_plane.api.agent_admin import (
     AgentTokenListResponse,
     AgentTokenResponse,
 )
-from termflow_control_plane.api.agent_approvals import (
+from termflow_control_plane.plugins.agent_broker.api.agent_approvals import (
     ApprovalBindingInfo,
     ApprovalDecisionRequest,
     ApprovalDetailResponse,
     ApprovalListResponse,
     ApprovalResponse,
 )
-from termflow_control_plane.api.agent_capabilities import AgentCapabilitiesResponse
-from termflow_control_plane.api.agent_cleanup import (
+from termflow_control_plane.plugins.agent_broker.api.agent_capabilities import (
+    AgentCapabilitiesResponse,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_cleanup import (
     CleanupJobResponse,
     CleanupPendingResponse,
     CleanupReceiptResponse,
 )
-from termflow_control_plane.api.agent_conversations import (
+from termflow_control_plane.plugins.agent_broker.api.agent_conversations import (
     AgentCancelRequest,
     AgentCancelResponse,
     AgentConversationBindingInfo,

@@ -67,9 +67,12 @@ from termflow_control_plane.connections.registry import (
     LiveConnection,
     LiveInstanceRegistry,
 )
-from termflow_control_plane.persistence.models import Watch
-from termflow_control_plane.persistence.repositories import AgentBindingRepository, WatchRepository
 from termflow_control_plane.plugins.agent_broker.auth import AgentTokenPrincipal
+from termflow_control_plane.plugins.agent_broker.persistence.models import Watch
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentBindingRepository,
+    WatchRepository,
+)
 
 logger = logging.getLogger(__name__)
 

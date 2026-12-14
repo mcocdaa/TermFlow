@@ -18,8 +18,13 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from termflow_control_plane.persistence.models import AgentCleanupJob, AgentCleanupReceipt
-from termflow_control_plane.persistence.repositories import RepositoryBundle
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentCleanupJob,
+    AgentCleanupReceipt,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 CleanupReceiptState = Literal["pending", "confirmed", "not_applicable", "dead_letter"]
 _RECEIPT_STATES = frozenset({"pending", "confirmed", "not_applicable", "dead_letter"})
@@ -326,6 +331,23 @@ class AgentCleanupCoordinator:
         return confirmed
 
 
+async def cancel_agent_watches_for_term(
+    repositories: RepositoryBundle,
+    term_id: UUID,
+) -> int:
+    """Cancel active Agent watches for every binding of a Term.
+
+    Runs BEFORE the Term row is deleted so cancellation is visible in the
+    database even if the deletion path later fails.
+    """
+    cancelled = 0
+    for binding in await repositories.agent_bindings.list_for_term(term_id):
+        for watch in await repositories.watches.list_for_binding(binding.id):
+            if await repositories.watches.cancel(watch.id) is not None:
+                cancelled += 1
+    return cancelled
+
+
 async def create_deletion_manifest(
     repositories: RepositoryBundle,
     *,
@@ -340,7 +362,7 @@ async def create_deletion_manifest(
     silently omitted (which would make a manifest appear complete) and a
     missing helper handler remains retryable ``pending``.
     """
-    from termflow_control_plane.persistence.models import (
+    from termflow_control_plane.plugins.agent_broker.persistence.models import (
         AgentBinding,
         AgentConversation,
         AgentEvent,

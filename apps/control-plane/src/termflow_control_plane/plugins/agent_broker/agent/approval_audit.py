@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import logging
 
-from termflow_control_plane.persistence.models import ApprovalRequest
-from termflow_control_plane.persistence.repositories import RepositoryBundle
+from termflow_control_plane.plugins.agent_broker.persistence.models import ApprovalRequest
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 logger = logging.getLogger(__name__)
 

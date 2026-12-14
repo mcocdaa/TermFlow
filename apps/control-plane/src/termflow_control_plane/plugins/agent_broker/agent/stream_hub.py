@@ -45,8 +45,10 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from termflow_control_plane.persistence.models import AgentEvent
-from termflow_control_plane.persistence.repositories import AgentEventRepository
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentEvent
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentEventRepository,
+)
 
 #: Per-subscriber live queue bound; overflow closes the subscriber.
 AGENT_STREAM_QUEUE_SIZE = 128

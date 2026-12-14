@@ -5,6 +5,7 @@ import base64
 import pytest
 from pydantic import ValidationError
 from termflow_control_plane.config import Settings
+from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings
 
 ADMIN_TOKEN = "admin-token-that-is-long-enough-for-tests"
 
@@ -53,8 +54,7 @@ def test_admin_token_requires_at_least_32_utf8_bytes_without_echoing_value() -> 
 
 def test_opencode_basic_auth_password_is_secret_and_pair_is_preserved() -> None:
     raw_password = "opencode-password-that-must-not-appear-in-settings-repr"
-    settings = Settings(
-        admin_token=ADMIN_TOKEN,
+    settings = AgentBrokerSettings(
         agent_opencode_username="termflow",
         agent_opencode_password=raw_password,
     )
@@ -79,16 +79,14 @@ def test_opencode_basic_auth_rejects_partial_or_empty_pairs(
     password: str | None,
 ) -> None:
     with pytest.raises(ValidationError, match="must be set together"):
-        Settings(
-            admin_token=ADMIN_TOKEN,
+        AgentBrokerSettings(
             agent_opencode_username=username,
             agent_opencode_password=password,
         )
 
 
 def test_opencode_empty_basic_auth_pair_normalizes_to_unconfigured() -> None:
-    settings = Settings(
-        admin_token=ADMIN_TOKEN,
+    settings = AgentBrokerSettings(
         agent_opencode_username="",
         agent_opencode_password="",
     )
@@ -195,7 +193,7 @@ def test_public_integration_environment_names_are_stable(monkeypatch, tmp_path) 
 
 
 def test_agent_mcp_allowed_hosts_defaults_to_loopback_only() -> None:
-    settings = Settings(admin_token=ADMIN_TOKEN)
+    settings = AgentBrokerSettings()
     assert settings.agent_mcp_allowed_hosts == (
         "127.0.0.1:*",
         "localhost:*",
@@ -204,13 +202,12 @@ def test_agent_mcp_allowed_hosts_defaults_to_loopback_only() -> None:
 
 
 def test_agent_mcp_allowed_hosts_parses_comma_separated_env(monkeypatch) -> None:
-    monkeypatch.setenv("TERMFLOW_ADMIN_TOKEN", ADMIN_TOKEN)
     monkeypatch.setenv(
         "TERMFLOW_AGENT_MCP_ALLOWED_HOSTS",
         " control-plane:8000 , opencode-agent:8000 ",
     )
 
-    settings = Settings(_env_file=None)
+    settings = AgentBrokerSettings(_env_file=None)
 
     assert settings.agent_mcp_allowed_hosts == (
         "control-plane:8000",
@@ -235,17 +232,16 @@ def test_agent_mcp_allowed_hosts_parses_comma_separated_env(monkeypatch) -> None
     ],
 )
 def test_agent_mcp_allowed_hosts_accepts_valid_entries(entry: str) -> None:
-    settings = Settings(admin_token=ADMIN_TOKEN, agent_mcp_allowed_hosts=(entry,))
+    settings = AgentBrokerSettings(agent_mcp_allowed_hosts=(entry,))
     assert settings.agent_mcp_allowed_hosts == (entry,)
 
 
 def test_agent_mcp_allowed_hosts_rejects_empty_allowlist(monkeypatch) -> None:
     # An empty allowlist would silently reject every MCP request (421);
     # that is a misconfiguration, so it must fail at config load instead.
-    monkeypatch.setenv("TERMFLOW_ADMIN_TOKEN", ADMIN_TOKEN)
     monkeypatch.setenv("TERMFLOW_AGENT_MCP_ALLOWED_HOSTS", "")
     with pytest.raises(ValidationError, match="must not be empty"):
-        Settings(_env_file=None)
+        AgentBrokerSettings(_env_file=None)
 
 
 @pytest.mark.parametrize(
@@ -263,4 +259,4 @@ def test_agent_mcp_allowed_hosts_rejects_empty_allowlist(monkeypatch) -> None:
 )
 def test_agent_mcp_allowed_hosts_rejects_malformed_entries(entry: str) -> None:
     with pytest.raises(ValidationError):
-        Settings(admin_token=ADMIN_TOKEN, agent_mcp_allowed_hosts=(entry,))
+        AgentBrokerSettings(agent_mcp_allowed_hosts=(entry,))

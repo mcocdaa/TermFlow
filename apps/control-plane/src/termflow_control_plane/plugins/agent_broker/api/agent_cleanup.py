@@ -10,13 +10,17 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from termflow_control_plane.api.dependencies import (
-    get_repositories,
-    require_admin,
+from termflow_control_plane.api.dependencies import require_admin
+from termflow_control_plane.errors import TermFlowError
+from termflow_control_plane.plugins.agent_broker.api.dependencies import (
+    get_agent_repositories as get_repositories,
+)
+from termflow_control_plane.plugins.agent_broker.api.dependencies import (
     require_cleanup_helper,
 )
-from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.repositories import RepositoryBundle
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 router = APIRouter(
     prefix="/api/v1/agent/admin",

@@ -25,13 +25,16 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackendCapabilities,
 )
 from termflow_control_plane.plugins.agent_broker.agent.inbox import (
     InboxDeliveryStateMachine,
     InboxStateError,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 

@@ -31,20 +31,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from termflow_protocol.agent import ApprovalDecision
 
 from termflow_control_plane.api.dependencies import (
-    get_repositories,
     get_session_factory,
-    get_settings,
     require_admin,
 )
 from termflow_control_plane.auth.context import AdminAuthContext
 from termflow_control_plane.auth.epoch import persisted_authentication_epoch
-from termflow_control_plane.config import Settings
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import (
-    AgentBinding,
-    ApprovalRequest,
-)
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.permissions import (
     ApprovalAlreadyConsumed,
     ApprovalAlreadyDecided,
@@ -54,6 +46,20 @@ from termflow_control_plane.plugins.agent_broker.agent.permissions import (
     ApprovalNotFound,
     ApprovalPolicy,
     ApprovalRevoked,
+)
+from termflow_control_plane.plugins.agent_broker.api.dependencies import (
+    get_agent_repositories as get_repositories,
+)
+from termflow_control_plane.plugins.agent_broker.api.dependencies import (
+    get_agent_settings as get_settings,
+)
+from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings as Settings
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentBinding,
+    ApprovalRequest,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 router = APIRouter(

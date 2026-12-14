@@ -19,7 +19,7 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackendCapabilities,
     CancelScope,
@@ -48,6 +48,9 @@ from termflow_control_plane.plugins.agent_broker.agent.turns import (
     CreateBackendConversation,
     NotificationPayload,
     TurnPartTrust,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_protocol.agent import (
     AgentEventKind,

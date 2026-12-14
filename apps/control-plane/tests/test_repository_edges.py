@@ -7,7 +7,9 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy.exc import IntegrityError
-from termflow_control_plane.persistence.repositories import WatchDeliveryRepository
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    WatchDeliveryRepository,
+)
 
 
 class _FailingSession:

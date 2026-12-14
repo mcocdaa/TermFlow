@@ -98,8 +98,8 @@ def test_app_critical_recovery_failure_keeps_health_and_degrades_capabilities(
         assert body["reason_code"] == "recovery_failed"
         assert client.app.state.agent_broker_plugin._watch_tick_task is None
         from starlette.requests import Request
-        from termflow_control_plane.api.agent_admin import _reconcile_binding
         from termflow_control_plane.errors import TermFlowError
+        from termflow_control_plane.plugins.agent_broker.api.agent_admin import _reconcile_binding
 
         with pytest.raises(TermFlowError) as error:
             client.portal.call(
@@ -191,5 +191,5 @@ def test_cleanup_failure_does_not_change_successful_recovery():
 
 
 def test_disabled_agent_capabilities_are_explicit(client):
-    client.app.state.settings.agent_broker_enabled = False
+    client.app.state.agent_broker_settings.agent_broker_enabled = False
     assert client.get("/api/v1/agent/capabilities").json()["state"] == "disabled"

@@ -22,20 +22,22 @@ from pydantic import SecretStr
 from sqlalchemy import delete, func, select, update
 
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import (
+from termflow_control_plane.persistence.models import Instance
+from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
+    ProviderCatalog,
+    canonicalize_profile_config,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
     AgentBinding,
     AgentProfile,
     AgentProviderDisclosureAcceptance,
     AgentRuntimeBinding,
     AgentSetupReceipt,
     AgentToken,
-    Instance,
     PanePolicy,
 )
-from termflow_control_plane.persistence.repositories import AgentSetupReceiptRepository
-from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
-    ProviderCatalog,
-    canonicalize_profile_config,
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentSetupReceiptRepository,
 )
 
 

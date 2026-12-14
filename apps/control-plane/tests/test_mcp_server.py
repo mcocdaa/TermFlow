@@ -25,7 +25,7 @@ from termflow_control_plane.app import create_app
 from termflow_control_plane.auth.tokens import hash_token
 from termflow_control_plane.config import Settings
 from termflow_control_plane.persistence.models import Base
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.runtime_supervisor import (
     SupervisorConnector,
 )
@@ -42,6 +42,9 @@ from termflow_control_plane.plugins.agent_broker.auth import (
     SCOPE_TERMINAL_OBSERVE,
     SCOPE_TERMINAL_WRITE,
     AgentTokenPrincipal,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_protocol.mcp import (
     PaneReadParams,
@@ -170,10 +173,10 @@ def _seed_app_round_trip(client: TestClient) -> str:
     """Seed a binding + AgentToken and a live Term with a pane topology."""
 
     async def _seed() -> str:
-        binding = await _seed_binding(client.app.state.repositories)
+        binding = await _seed_binding(client.app.state.agent_repositories)
         connection = await client.app.state.registry.register(binding.term_id)
         connection.topology = _live_topology()
-        return await _seed_token(client.app.state.repositories, binding)
+        return await _seed_token(client.app.state.agent_repositories, binding)
 
     return client.portal.call(_seed)
 
@@ -451,18 +454,28 @@ def test_mcp_mount_full_round_trip_with_valid_agent_token(tmp_path) -> None:
     # "Task group is not initialized".  This exercises the whole path:
     # a real seeded AgentToken, initialize + tools/call through the app-level
     # mount, and a real tool result back.
+    from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings
+    from termflow_control_plane.plugins.agent_broker.plugin import AgentBrokerPlugin
+
     settings = Settings(
         admin_token="admin-token-that-is-long-enough-for-tests",
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'app.db'}",
         allow_insecure_loopback=True,
         enable_docs=True,
+    )
+    agent_settings = AgentBrokerSettings(
         # TestClient sends ``Host: testserver``; name it like deployment
         # wiring names the agent-internal hosts (plan §16).
         agent_mcp_allowed_hosts=("testserver",),
     )
     app = create_app(
         settings=settings,
-        agent_runtime_supervisor=_PermissiveRuntimeSupervisor(),
+        plugins=(
+            AgentBrokerPlugin(
+                settings=agent_settings,
+                runtime_supervisor=_PermissiveRuntimeSupervisor(),
+            ),
+        ),
     )
     with TestClient(app) as client:
         raw_token = _seed_app_round_trip(client)

@@ -65,13 +65,15 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from termflow_control_plane.persistence.models import AgentInboxItem
-from termflow_control_plane.persistence.repositories import AgentInboxRepository
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackendCapabilities,
     ConcurrencyMode,
 )
 from termflow_control_plane.plugins.agent_broker.agent.turns import BackendOutcome
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentInboxItem
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentInboxRepository,
+)
 
 # Delivery states that count as an in-flight turn for the one-in-flight gate.
 _IN_FLIGHT_DELIVERY_STATES = ("dispatched", "cancel_requested")

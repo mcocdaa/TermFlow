@@ -22,7 +22,10 @@ import pexpect
 import pytest
 from sqlalchemy import text
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 from termflow_node.instances.models import LocalInstance
 from termflow_node.instances.store import InstanceStore
 from websockets.sync.client import connect

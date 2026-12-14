@@ -52,10 +52,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from termflow_protocol.agent import ApprovalDecision
 
-from termflow_control_plane.persistence.models import ApprovalRequest
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.approval_audit import (
     ApprovalAuditWriter,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import ApprovalRequest
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 logger = logging.getLogger(__name__)

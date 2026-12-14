@@ -32,9 +32,7 @@ from datetime import UTC, datetime
 from typing import NamedTuple
 
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import (
-    AgentEvent,
-)
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentEvent
 
 #: The pinned AG-UI protocol version this projection targets (spec §3).
 AGUI_PROTOCOL_VERSION = "0.1.19"

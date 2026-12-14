@@ -15,12 +15,14 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from termflow_control_plane.persistence.models import AgentCleanupJob
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.turns import (
     BackendConversationRef,
     BackendOperationResult,
     BackendOutcome,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentCleanupJob
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_control_plane.plugins.agent_broker.plugin import (
     build_agent_cleanup_handlers,
@@ -101,7 +103,7 @@ def _create_conversation(
 
 
 async def _seed_backend_ref(client: TestClient, conversation_id: UUID, provider_ref: str) -> None:
-    repositories: RepositoryBundle = client.app.state.repositories
+    repositories: RepositoryBundle = client.app.state.agent_repositories
     await repositories.agent_backend_conversations.create(
         conversation_id=conversation_id,
         backend_kind="opencode",
@@ -113,7 +115,7 @@ async def _seed_backend_ref(client: TestClient, conversation_id: UUID, provider_
 
 
 async def _seed_active_run(client: TestClient, conversation_id: UUID) -> UUID:
-    repositories: RepositoryBundle = client.app.state.repositories
+    repositories: RepositoryBundle = client.app.state.agent_repositories
     run = await repositories.agent_runs.create(
         conversation_id=conversation_id,
         run_state="running",
@@ -160,7 +162,7 @@ def test_delete_conversation_cancels_runs_and_waits_for_provider_retention_recei
     assert deleted.json()["state"] == "deletion_pending"
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         # Rows are gone; the backend adapter was asked to delete the session.
         assert await repositories.agent_conversations.get_by_id(conversation_id) is None
         assert [ref.provider_ref for ref in adapter.deleted_refs] == ["sess_abc123"]
@@ -188,7 +190,7 @@ def test_delete_conversation_without_backend_session_is_plain_success(
     assert deleted.status_code == 204, deleted.text
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         assert await repositories.agent_conversations.get_by_id(conversation_id) is None
         # No backend session existed: the adapter was never asked.
         assert adapter.deleted_refs == []
@@ -217,7 +219,7 @@ def test_delete_conversation_backend_unconfirmed_keeps_rows_and_marks_pending(
     assert deleted.json()["state"] == "deletion_pending"
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         # The rows stay so the tombstone retry can still prove the deletion.
         assert await repositories.agent_conversations.get_by_id(conversation_id) is not None
         # The active run was cancelled before any deletion.
@@ -252,7 +254,7 @@ def test_delete_conversation_without_pipeline_fails_closed(
     assert deleted.json()["state"] == "deletion_pending"
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         assert await repositories.agent_conversations.get_by_id(conversation_id) is not None
         job = await _cleanup_job(
             client, target_kind="conversation", target_ref=str(conversation_id)
@@ -299,7 +301,7 @@ def test_delete_binding_cancels_runs_and_waits_for_provider_retention_receipts(
     assert deleted.json()["state"] == "deletion_pending"
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         assert await repositories.agent_bindings.get_by_id(binding_id) is None
         assert await repositories.agent_conversations.get_by_id(first) is None
         assert await repositories.agent_conversations.get_by_id(second) is None
@@ -335,7 +337,7 @@ def test_delete_binding_backend_unconfirmed_keeps_rows_and_marks_pending(
     assert deleted.json()["state"] == "deletion_pending"
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         assert await repositories.agent_bindings.get_by_id(binding_id) is not None
         job = await _cleanup_job(client, target_kind="binding", target_ref=str(binding_id))
         assert job is not None and job.state == "pending"
@@ -375,7 +377,7 @@ def test_delete_profile_sweeps_sessions_and_waits_for_provider_retention_receipt
     assert deleted.json()["state"] == "deletion_pending"
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         assert await repositories.agent_profiles.get_by_id(profile_id) is None
         assert await repositories.agent_bindings.get_by_id(binding_id) is None
         assert await repositories.agent_conversations.get_by_id(conversation_id) is None
@@ -408,7 +410,7 @@ def test_delete_profile_backend_unconfirmed_keeps_rows_and_marks_pending(
     assert deleted.json()["state"] == "deletion_pending"
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         assert await repositories.agent_profiles.get_by_id(profile_id) is not None
         assert await repositories.agent_bindings.get_by_id(binding_id) is not None
         job = await _cleanup_job(client, target_kind="profile", target_ref=str(profile_id))
@@ -442,7 +444,7 @@ def test_recovery_retry_completes_deferred_conversation_deletion(
     fake_registry = FakeRegistry({binding_id: FakePipeline(adapter)})
 
     async def seed() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         await _seed_backend_ref(client, conversation_id, "sess_retry")
         await repositories.cleanup_jobs.create(
             target_kind="conversation",
@@ -452,7 +454,7 @@ def test_recovery_retry_completes_deferred_conversation_deletion(
     client.portal.call(seed)
 
     async def recover() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         handlers = build_agent_cleanup_handlers(repositories, fake_registry)
         report = await run_agent_recovery(
             repositories,
@@ -463,7 +465,7 @@ def test_recovery_retry_completes_deferred_conversation_deletion(
     client.portal.call(recover)
 
     async def verify() -> None:
-        repositories: RepositoryBundle = client.app.state.repositories
+        repositories: RepositoryBundle = client.app.state.agent_repositories
         assert await repositories.agent_conversations.get_by_id(conversation_id) is None
         assert [ref.provider_ref for ref in adapter.deleted_refs] == ["sess_retry"]
         assert await repositories.cleanup_jobs.list_pending() == []

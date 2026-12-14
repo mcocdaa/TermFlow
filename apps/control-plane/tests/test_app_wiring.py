@@ -27,7 +27,7 @@ from termflow_control_plane.app import create_app
 from termflow_control_plane.auth.tokens import hash_token
 from termflow_control_plane.config import Settings
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.runtime_supervisor import (
     SupervisorConnector,
 )
@@ -35,6 +35,11 @@ from termflow_control_plane.plugins.agent_broker.api.mcp_server import (
     MCP_STREAMABLE_HTTP_PATH,
 )
 from termflow_control_plane.plugins.agent_broker.auth import SCOPE_TERMINAL_OBSERVE
+from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
+from termflow_control_plane.plugins.agent_broker.plugin import AgentBrokerPlugin
 from termflow_control_plane.plugins.protocol import RuntimeRef
 from termflow_protocol.mcp import TermFlowToolName
 from termflow_protocol.topology import PaneSnapshot, TopologySnapshot, WindowSnapshot
@@ -55,6 +60,11 @@ def _settings(tmp_path: Path) -> Settings:
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'app.db'}",
         allow_insecure_loopback=True,
         enable_docs=True,
+    )
+
+
+def _agent_settings() -> AgentBrokerSettings:
+    return AgentBrokerSettings(
         # TestClient sends ``Host: testserver``; name it like deployment
         # wiring names the agent-internal hosts (plan §16).
         agent_mcp_allowed_hosts=("testserver",),
@@ -66,6 +76,17 @@ def _settings(tmp_path: Path) -> Settings:
         agent_provider_deepseek_retention_version="2026-09-01",
         agent_provider_deepseek_no_training=True,
         agent_provider_deepseek_policy_version="2026-09-01",
+    )
+
+
+def _agent_plugin(
+    *, runtime_supervisor: SupervisorConnector | None = None
+) -> tuple[AgentBrokerPlugin]:
+    return (
+        AgentBrokerPlugin(
+            settings=_agent_settings(),
+            runtime_supervisor=runtime_supervisor,
+        ),
     )
 
 
@@ -213,7 +234,11 @@ def _call_list_panes(client: TestClient, headers: dict[str, str]) -> dict:
 
 def test_production_wiring_constructs_the_real_supervisor(tmp_path) -> None:
     settings = _settings(tmp_path)
-    app = create_app(settings=settings, database=Database(settings.database_url))
+    app = create_app(
+        settings=settings,
+        database=Database(settings.database_url),
+        plugins=_agent_plugin(),
+    )
     with TestClient(app) as client:
         supervisor = client.app.state.agent_runtime_supervisor
         assert isinstance(supervisor, SupervisorConnector)
@@ -248,7 +273,11 @@ def test_preexisting_binding_fails_closed_at_startup(tmp_path) -> None:
 
     raw_token = asyncio.run(seed())
 
-    app = create_app(settings=settings, database=Database(settings.database_url))
+    app = create_app(
+        settings=settings,
+        database=Database(settings.database_url),
+        plugins=_agent_plugin(),
+    )
     with TestClient(app) as client:
         registry = client.app.state.agent_runtime_registry
         # Exactly one binding existed at startup; it was refused fail closed.
@@ -272,7 +301,11 @@ def test_mcp_tool_gate_rejects_post_startup_binding_without_attestation(
 ) -> None:
     """A binding created after startup has no attested runtime: fail closed."""
     settings = _settings(tmp_path)
-    app = create_app(settings=settings, database=Database(settings.database_url))
+    app = create_app(
+        settings=settings,
+        database=Database(settings.database_url),
+        plugins=_agent_plugin(),
+    )
     with TestClient(app) as client:
 
         async def seed() -> str:
@@ -295,7 +328,7 @@ def test_mcp_tool_gate_admits_when_supervisor_attests_the_runtime(tmp_path) -> N
     app = create_app(
         settings=settings,
         database=Database(settings.database_url),
-        agent_runtime_supervisor=_PermissiveRuntimeSupervisor(),
+        plugins=_agent_plugin(runtime_supervisor=_PermissiveRuntimeSupervisor()),
     )
     with TestClient(app) as client:
 
@@ -390,7 +423,11 @@ def test_plain_b_restart_does_not_rotate_the_binding_epoch(tmp_path) -> None:
     raw_token = asyncio.run(seed())
 
     for _ in range(2):
-        app = create_app(settings=settings, database=Database(settings.database_url))
+        app = create_app(
+            settings=settings,
+            database=Database(settings.database_url),
+            plugins=_agent_plugin(),
+        )
         with TestClient(app):
             pass
 

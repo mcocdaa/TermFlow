@@ -25,11 +25,7 @@ import pytest_asyncio
 from sqlalchemy import select
 from termflow_control_plane.connections.event_hub import EventHub
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.models import AgentInboxItem, Watch
-from termflow_control_plane.persistence.repositories import (
-    RepositoryBundle,
-    digest_secret,
-)
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.watches import (
     CursorAcceptance,
     GapReconciliation,
@@ -37,6 +33,10 @@ from termflow_control_plane.plugins.agent_broker.agent.watches import (
     WatchContract,
     WatchEngine,
     encode_watch_contract,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentInboxItem, Watch
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_protocol.common import MessageType, WireMessage
 from termflow_protocol.mcp import PaneCursor, WatchCondition, WatchConditionKind

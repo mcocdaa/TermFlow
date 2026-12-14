@@ -11,15 +11,7 @@ import pytest_asyncio
 from pydantic import SecretStr
 from sqlalchemy import func, select
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.models import (
-    AgentBinding,
-    AgentProviderDisclosureAcceptance,
-    AgentRuntimeBinding,
-    AgentSetupReceipt,
-    AgentToken,
-    PanePolicy,
-)
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
     ProviderCatalog,
     ProviderCatalogEntry,
@@ -28,6 +20,17 @@ from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
 from termflow_control_plane.plugins.agent_broker.agent.provisioning import (
     AgentProvisioningService,
     AgentSetupCommand,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentBinding,
+    AgentProviderDisclosureAcceptance,
+    AgentRuntimeBinding,
+    AgentSetupReceipt,
+    AgentToken,
+    PanePolicy,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 

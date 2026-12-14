@@ -27,42 +27,48 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 from collections.abc import Awaitable, Callable, Mapping
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Any, cast
 from uuid import UUID
 
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from termflow_control_plane.api.agent_admin import router as agent_admin_router
-from termflow_control_plane.api.agent_approvals import router as agent_approvals_router
-from termflow_control_plane.api.agent_capabilities import get_agent_capabilities
-from termflow_control_plane.api.agent_cleanup import router as agent_cleanup_router
-from termflow_control_plane.api.agent_conversations import router as agent_conversations_router
-from termflow_control_plane.api.agent_stream import router as agent_stream_router
-from termflow_control_plane.persistence.models import (
-    AgentBinding,
-    AgentCleanupJob,
+from termflow_control_plane.persistence.repositories import digest_secret
+from termflow_control_plane.plugins.agent_broker.agent.approval_audit import (
+    ApprovalAuditWriter,
 )
-from termflow_control_plane.persistence.models import (
-    BackendConversationRef as BackendConversationRefRow,
-)
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.inbox import (
     InboxDeliveryStateMachine,
 )
+from termflow_control_plane.plugins.agent_broker.agent.opencode_runtime import (
+    OpenCodeRuntimeBackend,
+)
 from termflow_control_plane.plugins.agent_broker.agent.permissions import ApprovalPolicy
+from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import ProviderCatalog
+from termflow_control_plane.plugins.agent_broker.agent.provisioning import AgentProvisioningService
 from termflow_control_plane.plugins.agent_broker.agent.runs import AgentRunStateMachine
+from termflow_control_plane.plugins.agent_broker.agent.runtime_backend import AgentRuntimeBackend
 from termflow_control_plane.plugins.agent_broker.agent.runtime_controller import (
     AgentRuntimeController,
 )
 from termflow_control_plane.plugins.agent_broker.agent.runtime_registry import (
     AgentRuntimeRegistry,
 )
-from termflow_control_plane.plugins.agent_broker.agent.stream_hub import binding_is_closed
+from termflow_control_plane.plugins.agent_broker.agent.runtime_supervisor import (
+    SupervisorConnector,
+)
+from termflow_control_plane.plugins.agent_broker.agent.stream_hub import (
+    AGENT_STREAM_QUEUE_SIZE,
+    AgentStreamHub,
+    binding_is_closed,
+)
 from termflow_control_plane.plugins.agent_broker.agent.turns import (
     BackendConversationRef,
     BackendOperationResult,
@@ -73,18 +79,65 @@ from termflow_control_plane.plugins.agent_broker.agent.watches import (
     FiredTrigger,
     WatchEngine,
 )
+from termflow_control_plane.plugins.agent_broker.api.agent_admin import router as agent_admin_router
+from termflow_control_plane.plugins.agent_broker.api.agent_approvals import (
+    router as agent_approvals_router,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_capabilities import (
+    get_agent_capabilities,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_capabilities import (
+    router as agent_capabilities_router,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_cleanup import (
+    pending_response,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_cleanup import (
+    router as agent_cleanup_router,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_conversations import (
+    router as agent_conversations_router,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_parts import router as agent_parts_router
+from termflow_control_plane.plugins.agent_broker.api.agent_stream import (
+    router as agent_stream_router,
+)
+from termflow_control_plane.plugins.agent_broker.api.dependencies import require_agent_schema
+from termflow_control_plane.plugins.agent_broker.api.mcp_server import MCP_STREAMABLE_HTTP_PATH
+from termflow_control_plane.plugins.agent_broker.cleanup import (
+    cancel_agent_watches_for_term,
+    create_deletion_manifest,
+)
+from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings
+from termflow_control_plane.plugins.agent_broker.mcp_mount import (
+    AgentMcpMount,
+    build_agent_mcp_app,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentBinding,
+    AgentCleanupJob,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    BackendConversationRef as BackendConversationRefRow,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 from termflow_control_plane.plugins.agent_broker.startup import (
     AgentStartupCoordinator,
+    AgentStartupResult,
     AgentStartupState,
     Hook,
 )
 from termflow_control_plane.plugins.protocol import (
     BFeatureContext,
+    DeletionLifecycleRegistry,
     EventSubscriptionRegistry,
     FeatureRouteRegistry,
     MigrationManifest,
     MigrationRevision,
     RoutePolicy,
+    ScopeResolver,
 )
 
 logger = logging.getLogger(__name__)
@@ -778,36 +831,103 @@ async def runtime_health_loop(
             return
 
 
+def _agent_required_scope(path: str, method: str) -> str | None:
+    """Resolve the OAuth/CLI scope required for an Agent Broker API path."""
+    mutating = method in {"POST", "PUT", "PATCH", "DELETE"}
+    if path.startswith("/api/v1/agent/admin"):
+        return "agent.admin"
+    if path.startswith("/api/v1/agent/conversations"):
+        return "agent.conversations.write" if mutating else "agent.conversations.read"
+    if path.startswith("/api/v1/agent/approvals"):
+        return "agent.conversations.write" if mutating else "agent.conversations.read"
+    if path.startswith("/api/v1/agent/stream"):
+        return "agent.conversations.read"
+    return None
+
+
+class _AgentDeletionLifecycleHook:
+    """Write durable cleanup manifests and cancel watches on core deletions."""
+
+    async def on_missing_target(
+        self,
+        request: Request,
+        *,
+        target_kind: str,
+        target_id: UUID,
+    ) -> Response | None:
+        if not getattr(request.app.state, "agent_schema_ready", True):
+            return None
+        repositories = getattr(request.app.state, "agent_repositories", None)
+        if not isinstance(repositories, RepositoryBundle):
+            repositories = RepositoryBundle(request.app.state.session_factory)
+        job = await repositories.cleanup_jobs.get_by_target(
+            target_kind=target_kind,
+            target_ref=str(target_id),
+        )
+        if job is None:
+            return None
+        return (
+            Response(status_code=204)
+            if job.state == "completed"
+            else pending_response(request, job.id)
+        )
+
+    async def on_before_delete(
+        self,
+        request: Request,
+        *,
+        target_kind: str,
+        target_id: UUID,
+        term_ids: tuple[UUID, ...] = (),
+    ) -> Response | None:
+        if not getattr(request.app.state, "agent_schema_ready", True):
+            return None
+        repositories = getattr(request.app.state, "agent_repositories", None)
+        if not isinstance(repositories, RepositoryBundle):
+            repositories = RepositoryBundle(request.app.state.session_factory)
+        for term_id in term_ids:
+            await cancel_agent_watches_for_term(repositories, term_id)
+        job = await create_deletion_manifest(
+            repositories,
+            target_kind=target_kind,
+            target_id=target_id,
+            term_ids=term_ids,
+        )
+        return pending_response(request, job.id)
+
+
 class AgentBrokerPlugin:
     """First-party Agent Broker feature plugin.
 
-    The composition root registers one instance with
-    ``enabled=settings.agent_broker_enabled``.  The capability-discovery
-    endpoint is mounted unconditionally so C can observe the disabled state;
-    the functional administration/conversation routers are only mounted (in
-    app.py) while the plugin is enabled.
-
-    Runtime services (M4.5): the composition root builds the watch engine
-    and the per-binding runtime registry and attaches them through
-    :meth:`bind_runtime_services` before the feature registry starts the
-    plugin.  ``startup`` runs them in the spec §3a/§7 order (restart
-    recovery already fenced stale runs in app.py), and ``shutdown`` stops
-    them in reverse.  Because the feature registry only starts enabled
-    plugins, all of this wiring is gated by ``agent_broker_enabled``.
-
-    Deletion cleanup (plan §15/§17): ``register_services`` registers the
-    durable deletion-cleanup handlers for every tombstone target kind, and
-    ``startup`` spawns the periodic cleanup-retry loop that drives them.
-    The composition root's pre-startup ``run_agent_recovery`` runs without
-    these handlers, so the loop's first sweep re-attempts any tombstone
-    whose previous attempt failed with "no cleanup handler registered".
+    The plugin owns its settings (:class:`AgentBrokerSettings`), ORM models,
+    repositories, runtime backend (:class:`AgentRuntimeBackend`), HTTP/SSE/MCP
+    routes, deletion lifecycle hooks, and startup/shutdown orchestration.
+    Core discovers and mounts it solely through the ``BFeaturePlugin`` and
+    ``BFeatureAppHooks`` contracts.
     """
 
     id = "agent_broker"
     version = "0.2.0-dev.0"
     requires_core_api = "0.2.0"
 
-    def __init__(self, *, cleanup_tick_seconds: float = _CLEANUP_TICK_SECONDS) -> None:
+    def __init__(
+        self,
+        *,
+        settings: AgentBrokerSettings | None = None,
+        runtime_backend: AgentRuntimeBackend | None = None,
+        runtime_supervisor: SupervisorConnector | None = None,
+        cleanup_tick_seconds: float = _CLEANUP_TICK_SECONDS,
+    ) -> None:
+        self._settings = settings or AgentBrokerSettings()
+        self._runtime_backend: AgentRuntimeBackend = runtime_backend or OpenCodeRuntimeBackend(
+            self._settings
+        )
+        self._injected_runtime_supervisor = runtime_supervisor
+        self._runtime_supervisor: SupervisorConnector | None = runtime_supervisor
+        self._stream_hub = AgentStreamHub(queue_size=AGENT_STREAM_QUEUE_SIZE)
+        self._approval_policy: ApprovalPolicy | None = None
+        self._schema_ready: bool = True
+        self._schema_reason: str | None = None
         self._watch_engine: WatchEngine | None = None
         self._runtime_registry: AgentRuntimeRegistry | None = None
         self._runtime_controller: AgentRuntimeController | None = None
@@ -826,6 +946,204 @@ class AgentBrokerPlugin:
         self._cleanup_tick_seconds: float = cleanup_tick_seconds
         self._cleanup_tick_task: asyncio.Task[None] | None = None
         self._cleanup_tick_stop: asyncio.Event | None = None
+
+    def is_enabled(self) -> bool:
+        return self._settings.agent_broker_enabled
+
+    def mount_app(self, app: FastAPI, *, enabled: bool) -> None:
+        app.state.agent_broker_plugin = self
+        app.state.agent_broker_settings = self._settings
+        app.state.agent_runtime_backend = self._runtime_backend
+        app.state.agent_stream_hub = self._stream_hub
+        # Capability-discovery stays mounted unconditionally so clients can
+        # observe the disabled state without inferring it from HTTP 404s.
+        app.include_router(agent_capabilities_router)
+        if enabled:
+            agent_schema_dependency = [Depends(require_agent_schema)]
+            app.include_router(agent_admin_router, dependencies=agent_schema_dependency)
+            app.include_router(agent_cleanup_router, dependencies=agent_schema_dependency)
+            app.include_router(agent_conversations_router, dependencies=agent_schema_dependency)
+            app.include_router(agent_parts_router, dependencies=agent_schema_dependency)
+            app.include_router(agent_stream_router, dependencies=agent_schema_dependency)
+            app.include_router(agent_approvals_router, dependencies=agent_schema_dependency)
+            app.state.agent_mcp_app = None
+            app.router.routes.append(AgentMcpMount(MCP_STREAMABLE_HTTP_PATH))
+
+    def register_deletion_hooks(self, registry: DeletionLifecycleRegistry) -> None:
+        registry.register(self.id, _AgentDeletionLifecycleHook())
+
+    def register_scope_resolvers(self) -> tuple[ScopeResolver, ...]:
+        return (_agent_required_scope,)
+
+    async def prepare_lifespan(
+        self,
+        app: FastAPI,
+        *,
+        schema_ready: bool,
+        schema_reason: str | None,
+    ) -> None:
+        self._schema_ready = schema_ready
+        self._schema_reason = schema_reason
+        app.state.agent_schema_ready = schema_ready
+        app.state.agent_schema_reason = schema_reason
+
+        repositories = RepositoryBundle(app.state.session_factory)
+        self._repositories = repositories
+        app.state.agent_repositories = repositories
+
+        approval_audit = ApprovalAuditWriter(repositories)
+        approval_policy = ApprovalPolicy(
+            repositories,
+            app.state.session_factory,
+            audit=approval_audit,
+        )
+        self._approval_policy = approval_policy
+        app.state.approval_audit = approval_audit
+        app.state.approval_policy = approval_policy
+
+        runtime_supervisor = (
+            self._injected_runtime_supervisor
+            or self._runtime_backend.build_supervisor(repositories=repositories)
+        )
+        self._runtime_supervisor = runtime_supervisor
+        app.state.agent_runtime_supervisor = runtime_supervisor
+
+        async def recover_agent_fence() -> object:
+            return await run_agent_recovery(
+                repositories,
+                approval_policy=approval_policy,
+            )
+
+        self.bind_startup_fencing(recover_agent_fence)
+
+        if not schema_ready:
+
+            async def _migration_fence() -> object:
+                raise RuntimeError("Agent schema migration is unavailable")
+
+            coordinator = AgentStartupCoordinator(_migration_fence)
+            coordinator.result = AgentStartupResult(
+                AgentStartupState.DEGRADED,
+                schema_reason or "recovery_failed",
+                ("agent_migration",),
+            )
+            self.startup_coordinator = coordinator
+            logger.error(
+                "Agent Broker remains degraded after migration failure; core terminal service is up"
+            )
+            return
+
+        provider_catalog = ProviderCatalog.from_settings(self._settings)
+        app.state.agent_provider_catalog = provider_catalog
+        runtime_registry = AgentRuntimeRegistry(
+            settings=self._settings,
+            repositories=repositories,
+            sessions=app.state.session_factory,
+            hub=self._stream_hub,
+            supervisor=runtime_supervisor,
+            provider_catalog=provider_catalog,
+            runtime_backend=self._runtime_backend,
+        )
+        app.state.agent_runtime_registry = runtime_registry
+
+        async def _fence_approvals(binding_id: UUID) -> object:
+            return await approval_policy.revoke_for_binding(
+                binding_id,
+                actor="controller",
+            )
+
+        async def _fence_streams(binding_id: UUID) -> object:
+            return await self._stream_hub.close_for_binding(binding_id)
+
+        async def _bootstrap_capability_available(binding: Any) -> bool:
+            configured = self._runtime_backend.bootstrap_mcp_token
+            if configured is None or binding.runtime_epoch is None:
+                return False
+            expected_hash = digest_secret(configured.get_secret_value())
+            now_epoch = int(datetime.now(UTC).timestamp())
+            tokens = await repositories.agent_tokens.list_for_binding(binding.id)
+            return any(
+                token.revoked_at is None
+                and token.expiry_epoch > now_epoch
+                and token.binding_epoch == binding.runtime_epoch
+                and secrets.compare_digest(token.token_hash, expected_hash)
+                for token in tokens
+            )
+
+        runtime_controller = AgentRuntimeController(
+            repositories=repositories,
+            registry=runtime_registry,
+            supervisor=runtime_supervisor,
+            provider_catalog=provider_catalog,
+            approval_fencer=_fence_approvals,
+            stream_fencer=_fence_streams,
+            bootstrap_capability_checker=_bootstrap_capability_available,
+        )
+        app.state.agent_runtime_controller = runtime_controller
+
+        async def _agent_topology(term_id: UUID) -> object:
+            connection = await app.state.registry.maybe_get(term_id)
+            topology = getattr(connection, "topology", None)
+            if topology is None:
+                return None
+            return {
+                "revision": topology.revision,
+                "pane_ids": [pane.pane_id for window in topology.windows for pane in window.panes],
+            }
+
+        app.state.agent_topology_provider = _agent_topology
+        app.state.agent_provisioning = AgentProvisioningService(
+            repositories=repositories,
+            sessions=app.state.session_factory,
+            topology=_agent_topology,
+            catalog=provider_catalog,
+            bootstrap_secret=self._runtime_backend.bootstrap_mcp_token,
+            controller=runtime_controller,
+        )
+        watch_engine = WatchEngine(
+            sessions=app.state.session_factory,
+            watches=repositories.watches,
+            deliveries=repositories.agent_watch_deliveries,
+            inbox=repositories.agent_inbox,
+            hub=app.state.event_hub,
+        )
+        watch_engine.on_fired = build_watch_trigger_sink(watch_engine, runtime_registry)
+        app.state.agent_watch_engine = watch_engine
+        self.bind_runtime_services(
+            watch_engine=watch_engine,
+            registry=runtime_registry,
+            controller=runtime_controller,
+            sessions=app.state.session_factory,
+            watch_tick_seconds=self._settings.agent_watch_deadline_tick_seconds,
+            runtime_health_tick_seconds=self._settings.agent_runtime_health_tick_seconds,
+        )
+
+    async def enter_lifespan(self, stack: AsyncExitStack, app: FastAPI) -> None:
+        if not self._schema_ready or self._repositories is None:
+            return
+        mcp_app = await build_agent_mcp_app(
+            app,
+            settings=self._settings,
+            repositories=self._repositories,
+            runtime_backend=self._runtime_backend,
+        )
+        app.state.agent_mcp_app = mcp_app
+        # Starlette does not enter mounted sub-app lifespans automatically;
+        # register the Streamable HTTP session manager on the host exit stack.
+        await stack.enter_async_context(mcp_app.router.lifespan_context(mcp_app))
+
+    async def purge_expired(self, *, now: datetime) -> dict[str, int]:
+        if not self._schema_ready or self._repositories is None:
+            return {"approvals": 0}
+        purged = await self._repositories.purge_agent_expired(now=now)
+        if self._approval_policy is not None:
+            purged["approvals"] = await self._approval_policy.expire_pending(now=now)
+        else:
+            purged["approvals"] = 0
+        return purged
+
+    async def synchronize_auth_epoch(self, epoch: int) -> None:
+        await self._stream_hub.synchronize_epoch(epoch)
 
     def bind_runtime_services(
         self,
@@ -864,12 +1182,14 @@ class AgentBrokerPlugin:
     def register_services(self, context: BFeatureContext) -> None:
         """Register the durable deletion-cleanup handlers (plan §15/§17).
 
-        Runtime services themselves are attached by the composition root
-        (see :meth:`bind_runtime_services`); this hook registers the
-        tombstone handlers so every pending cleanup job - including the
+        Runtime services themselves are attached by :meth:`prepare_lifespan`
+        or :meth:`bind_runtime_services`; this hook registers the tombstone
+        handlers so every pending cleanup job - including the
         ``term``/``installation`` jobs the core delete paths create - has a
         handler that can complete it.
         """
+        if not self._schema_ready:
+            return
         if self._repositories is not None and self._runtime_registry is not None:
             self._cleanup_handlers = dict(
                 build_agent_cleanup_handlers(self._repositories, self._runtime_registry)
@@ -889,6 +1209,7 @@ class AgentBrokerPlugin:
             agent_admin_router,
             agent_cleanup_router,
             agent_conversations_router,
+            agent_parts_router,
             agent_stream_router,
             agent_approvals_router,
         ):
@@ -940,6 +1261,8 @@ class AgentBrokerPlugin:
         self._startup_fencing = fencing
 
     async def startup(self, context: BFeatureContext) -> None:
+        if not self._schema_ready:
+            return
         if (
             self._cleanup_handlers
             and self._repositories is not None
@@ -1094,3 +1417,15 @@ class AgentBrokerPlugin:
             await self._watch_engine.stop()
         if self._runtime_registry is not None:
             await self._runtime_registry.stop_all()
+        if self._runtime_supervisor is not None:
+            await self._runtime_supervisor.aclose()
+
+
+def register_models() -> None:
+    """Import Agent Broker ORM tables so SQLAlchemy ``Base.metadata`` includes them."""
+    import termflow_control_plane.plugins.agent_broker.persistence.models  # noqa: F401
+
+
+def create_plugin() -> AgentBrokerPlugin:
+    """Factory used by dynamic plugin discovery."""
+    return AgentBrokerPlugin()
