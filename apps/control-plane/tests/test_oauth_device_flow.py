@@ -208,7 +208,7 @@ async def test_device_authorization_expiry_deny_and_atomic_exchange(tmp_path, mo
             return None
 
         monkeypatch.setattr(
-            "termflow_control_plane.persistence.repositories._insert_auth_token",
+            "termflow_control_plane.persistence.repositories.oauth._insert_auth_token",
             fail_insert,
         )
         exchanged = await repositories.oauth_authorizations.exchange_device_code_with_tokens(

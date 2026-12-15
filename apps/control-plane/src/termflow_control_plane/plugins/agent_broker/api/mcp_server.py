@@ -80,7 +80,6 @@ from termflow_protocol.mcp import (
     WatchListResult,
 )
 
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.terminal_ports import (
     ContinuationPort,
     TermFlowToolError,
@@ -93,6 +92,9 @@ from termflow_control_plane.plugins.agent_broker.auth import (
     AgentTokenAuthenticator,
     AgentTokenAuthError,
     AgentTokenPrincipal,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 logger = logging.getLogger(__name__)

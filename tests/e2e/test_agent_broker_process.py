@@ -17,11 +17,13 @@ from uuid import UUID
 import httpx
 import pytest
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.models import PaneObservationCursor
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.watches import (
     WatchContract,
     encode_watch_contract,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import PaneObservationCursor
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_protocol.mcp import PaneCursor, WatchCondition, WatchConditionKind
 

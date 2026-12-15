@@ -70,6 +70,7 @@ def test_oauth_metadata_advertises_every_scope_the_api_enforces(client) -> None:
     def required(path: str, method: str = "GET") -> str | None:
         scope = {
             "type": "http",
+            "app": client.app,
             "method": method,
             "path": path,
             "headers": [],

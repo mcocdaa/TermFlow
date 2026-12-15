@@ -164,7 +164,7 @@ docker exec --user termflow termflow-node termflow status demo --json
 | [docs/operations.md](docs/operations.md) | Production deployment, upgrades, volume backups, TOTP reset, and recovery procedures |
 | [docs/github-actions.md](docs/github-actions.md) | CI/CD pipelines, release artifact matrix, and GHCR image publishing |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Common diagnostics for `tmux` sockets, WebSocket handshakes, and container permissions |
-| [docs/superpowers/README.md](docs/superpowers/README.md) | Architecture specs, design decisions, and implementation records |
+| [docs/agent-broker.md](docs/agent-broker.md) | Agent Broker plugin boundary, runtime backend protocol, approval flow, retention ceilings, and durable cleanup |
 
 ## 📄 License
 

@@ -28,22 +28,25 @@ from uuid import UUID
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from termflow_control_plane.agent_contracts import AgentProfileConfig
-from termflow_control_plane.config import Settings
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import AgentBinding
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.backend import (
     AgentBackend,
     AgentBackendCapabilities,
 )
 from termflow_control_plane.plugins.agent_broker.agent.opencode import OpenCodeAdapter
+from termflow_control_plane.plugins.agent_broker.agent.opencode_runtime import (
+    PINNED_OPENCODE_BACKEND_VERSION,
+    OpenCodeRuntimeBackend,
+)
 from termflow_control_plane.plugins.agent_broker.agent.pipeline import (
     AgentPipelineService,
 )
 from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
     ProviderCatalog,
     canonicalize_profile_config,
+)
+from termflow_control_plane.plugins.agent_broker.agent.runtime_backend import (
+    AgentRuntimeBackend,
 )
 from termflow_control_plane.plugins.agent_broker.agent.runtime_supervisor import (
     RuntimeNotReadyError,
@@ -52,12 +55,16 @@ from termflow_control_plane.plugins.agent_broker.agent.runtime_supervisor import
 )
 from termflow_control_plane.plugins.agent_broker.agent.stream_hub import AgentStreamHub
 from termflow_control_plane.plugins.agent_broker.agent.turns import BackendEventScope
+from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings as Settings
+from termflow_control_plane.plugins.agent_broker.contracts import AgentProfileConfig
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentBinding
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 from termflow_control_plane.plugins.protocol import CapabilityRef, RuntimeRef
 
-# M4 pin: the OpenCode backend version B negotiates with the pinned contract
-# (tests/fixtures/opencode/opencode-pin.md); test_opencode_adapter.py pins the
-# same value as its BACKEND_VERSION constant.
-PINNED_OPENCODE_BACKEND_VERSION = "0.1.0"
+# Re-exported from opencode_runtime for tests and reference wiring.
+_DEFAULT_BACKEND_VERSION = PINNED_OPENCODE_BACKEND_VERSION
 
 RuntimeEndpointProvider = Callable[[RuntimeRef], tuple[str, str]]
 """Resolve a runtime ref to ``(base_url, directory)``.
@@ -191,6 +198,7 @@ class AgentRuntimeRegistry:
         adapter_factory: AdapterFactory | None = None,
         profile_config_provider: ProfileConfigProvider | None = None,
         provider_catalog: ProviderCatalog | None = None,
+        runtime_backend: AgentRuntimeBackend | None = None,
     ) -> None:
         # None only in focused unit tests: the activation gate stays open,
         # but a binding still needs runtime fields (and now also a
@@ -202,8 +210,12 @@ class AgentRuntimeRegistry:
         self._sessions = sessions
         self._hub = hub
         self._settings = settings
+        self._runtime_backend: AgentRuntimeBackend = runtime_backend or OpenCodeRuntimeBackend(
+            settings
+        )
         self._reconcile_attempts = settings.agent_pipeline_reconcile_attempts
-        self._endpoint_provider = endpoint_provider or _settings_endpoint_provider(settings)
+        self._endpoint_provider = endpoint_provider or self._runtime_backend.resolve_endpoint
+        self._custom_adapter_factory = adapter_factory
         self._adapter_factory = adapter_factory or _build_opencode_adapter
         self._profile_config_provider = (
             profile_config_provider or self._repository_profile_config_provider(repositories)
@@ -265,23 +277,33 @@ class AgentRuntimeRegistry:
                 raise RuntimeNotReadyError(
                     f"supervisor attestation failed for binding {binding.id}: {exc}"
                 ) from exc
-        adapter_kwargs: dict[str, Any] = {
-            "base_url": base_url,
-            "directory": directory,
-            "backend_version": PINNED_OPENCODE_BACKEND_VERSION,
-            "provider_id": profile_config.provider_id,
-            "model_id": profile_config.model_id,
-            "runtime_id": str(runtime_ref),
-            "binding_capability_epoch": epoch,
-        }
-        # Only forward the basic-auth pair when configured: injected adapter
-        # factories (tests) keep their exact constructor signatures.
-        if self._settings.agent_opencode_username is not None:
-            password = self._settings.agent_opencode_password
-            assert password is not None
-            adapter_kwargs["username"] = self._settings.agent_opencode_username
-            adapter_kwargs["password"] = password.get_secret_value()
-        adapter = self._adapter_factory(**adapter_kwargs)
+        if self._custom_adapter_factory is not None:
+            adapter_kwargs: dict[str, Any] = {
+                "base_url": base_url,
+                "directory": directory,
+                "backend_version": _DEFAULT_BACKEND_VERSION,
+                "provider_id": profile_config.provider_id,
+                "model_id": profile_config.model_id,
+                "runtime_id": str(runtime_ref),
+                "binding_capability_epoch": epoch,
+            }
+            # Only forward the basic-auth pair when configured: injected adapter
+            # factories (tests) keep their exact constructor signatures.
+            if self._settings.agent_opencode_username is not None:
+                password = self._settings.agent_opencode_password
+                assert password is not None
+                adapter_kwargs["username"] = self._settings.agent_opencode_username
+                adapter_kwargs["password"] = password.get_secret_value()
+            adapter = self._custom_adapter_factory(**adapter_kwargs)
+        else:
+            adapter = self._runtime_backend.create_adapter(
+                base_url=base_url,
+                directory=directory,
+                provider_id=profile_config.provider_id,
+                model_id=profile_config.model_id,
+                runtime_id=str(runtime_ref),
+                binding_capability_epoch=epoch,
+            )
         try:
             capabilities = await adapter.capabilities()
             scope = BackendEventScope(binding_id=str(binding.id), runtime_epoch=epoch)

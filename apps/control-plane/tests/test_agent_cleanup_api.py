@@ -8,10 +8,12 @@ from uuid import UUID, uuid4
 
 import pytest
 from pydantic import SecretStr
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.cleanup import (
     AgentCleanupCoordinator,
     CleanupReceiptSeed,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 
@@ -110,7 +112,7 @@ def test_pending_delete_returns_202_and_reuses_job(
 
 
 def test_cleanup_helper_auth_reference_digest_and_idempotency(client, admin_headers):
-    client.app.state.settings.agent_cleanup_helper_token = SecretStr(
+    client.app.state.agent_broker_settings.agent_cleanup_helper_token = SecretStr(
         "independent-helper-token-for-tests"
     )
 
@@ -179,12 +181,12 @@ def test_parent_manifest_preserves_external_receipts_until_helper_confirmation(
     client, admin_headers, provision_term
 ):
     term = provision_term(name="external-cleanup")
-    client.app.state.settings.agent_cleanup_helper_token = SecretStr(
+    client.app.state.agent_broker_settings.agent_cleanup_helper_token = SecretStr(
         "independent-helper-token-for-tests"
     )
 
     async def seed():
-        repositories = client.app.state.repositories
+        repositories = client.app.state.agent_repositories
         profile = await repositories.agent_profiles.create(
             display_name="external", backend_kind="opencode", config="{}"
         )
@@ -202,7 +204,7 @@ def test_parent_manifest_preserves_external_receipts_until_helper_confirmation(
     job_id = UUID(first.json()["cleanup_job_id"])
 
     async def internal_done():
-        repositories = client.app.state.repositories
+        repositories = client.app.state.agent_repositories
         await repositories.cleanup_jobs.confirm_pending_internal(job_id)
         job = await repositories.cleanup_jobs.refresh_state(job_id)
         assert job.state == "pending"

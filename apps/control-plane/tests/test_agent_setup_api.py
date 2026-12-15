@@ -15,19 +15,22 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from termflow_control_plane.api.agent_admin import router as agent_admin_router
 from termflow_control_plane.api.dependencies import require_fresh_admin
 from termflow_control_plane.app import create_app
 from termflow_control_plane.auth.context import AdminAuthContext
 from termflow_control_plane.config import Settings
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
     ProviderCatalog,
     ProviderCatalogEntry,
 )
 from termflow_control_plane.plugins.agent_broker.agent.provisioning import (
     AgentProvisioningService,
+)
+from termflow_control_plane.plugins.agent_broker.api.agent_admin import router as agent_admin_router
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 
@@ -48,7 +51,7 @@ def _setup_payload(term_id: UUID, *, profile_id: UUID | None = None) -> dict[str
 
 
 def test_setup_request_requires_exactly_one_profile_selector() -> None:
-    from termflow_control_plane.api.agent_admin import AgentSetupRequest
+    from termflow_control_plane.plugins.agent_broker.api.agent_admin import AgentSetupRequest
 
     payload = _setup_payload(uuid4())
     with pytest.raises(ValidationError):
@@ -62,7 +65,7 @@ def test_setup_request_requires_exactly_one_profile_selector() -> None:
 def test_unconfigured_setup_exposes_server_selected_disclosure(
     client, admin_headers, provision_term
 ):
-    from termflow_control_plane.agent_contracts import AgentProfileConfig
+    from termflow_control_plane.plugins.agent_broker.contracts import AgentProfileConfig
 
     term = provision_term(name="preview")
     catalog = ProviderCatalog(
@@ -100,7 +103,7 @@ def test_unconfigured_setup_exposes_server_selected_disclosure(
 
 
 def test_setup_request_rejects_extra_fields_and_invalid_disclosure() -> None:
-    from termflow_control_plane.api.agent_admin import AgentSetupRequest
+    from termflow_control_plane.plugins.agent_broker.api.agent_admin import AgentSetupRequest
 
     payload = _setup_payload(uuid4())
     with pytest.raises(ValidationError):
@@ -110,7 +113,7 @@ def test_setup_request_rejects_extra_fields_and_invalid_disclosure() -> None:
 
 
 def test_setup_response_never_contains_raw_token_or_provider_key() -> None:
-    from termflow_control_plane.api.agent_admin import (
+    from termflow_control_plane.plugins.agent_broker.api.agent_admin import (
         AgentSetupProfileSummary,
         AgentSetupResponse,
         AgentSetupTokenSummary,
@@ -156,7 +159,9 @@ def test_setup_response_never_contains_raw_token_or_provider_key() -> None:
 
 
 def test_legacy_patch_only_accepts_safety_reducing_statuses() -> None:
-    from termflow_control_plane.api.agent_admin import AgentBindingUpdateRequest
+    from termflow_control_plane.plugins.agent_broker.api.agent_admin import (
+        AgentBindingUpdateRequest,
+    )
 
     assert AgentBindingUpdateRequest.model_validate({}).status is None
     assert AgentBindingUpdateRequest.model_validate({"status": "disabled"}).status == "disabled"
@@ -185,7 +190,9 @@ def test_legacy_patch_only_accepts_safety_reducing_statuses() -> None:
 
 
 def test_runtime_update_request_does_not_accept_epoch() -> None:
-    from termflow_control_plane.api.agent_admin import AgentBindingRuntimeUpdateRequest
+    from termflow_control_plane.plugins.agent_broker.api.agent_admin import (
+        AgentBindingRuntimeUpdateRequest,
+    )
 
     with pytest.raises(ValidationError):
         AgentBindingRuntimeUpdateRequest.model_validate(
@@ -209,7 +216,9 @@ def test_runtime_update_request_does_not_accept_epoch() -> None:
 
 
 def test_disclosure_accept_request_is_strict_and_true_only() -> None:
-    from termflow_control_plane.api.agent_admin import AgentDisclosureAcceptRequest
+    from termflow_control_plane.plugins.agent_broker.api.agent_admin import (
+        AgentDisclosureAcceptRequest,
+    )
 
     with pytest.raises(ValidationError):
         AgentDisclosureAcceptRequest.model_validate(
@@ -260,6 +269,16 @@ def _integration_settings(path: Any) -> Settings:
         admin_token="admin-token-that-is-long-enough-for-tests",
         database_url=f"sqlite+aiosqlite:///{path / 'setup-api.db'}",
         allow_insecure_loopback=True,
+    )
+
+
+@pytest.fixture
+def setup_client(tmp_path: Any) -> Any:
+    from termflow_control_plane.plugins.agent_broker.config import AgentBrokerSettings
+    from termflow_control_plane.plugins.agent_broker.plugin import AgentBrokerPlugin
+
+    settings = _integration_settings(tmp_path)
+    agent_settings = AgentBrokerSettings(
         agent_broker_enabled=False,
         agent_opencode_mcp_token="bootstrap-token-for-setup-tests",
         agent_provider_deepseek_region="global",
@@ -269,13 +288,12 @@ def _integration_settings(path: Any) -> Settings:
         agent_provider_deepseek_credential_source="DEEPSEEK_API_KEY",
         agent_provider_deepseek_policy_version="2026-09-01",
     )
-
-
-@pytest.fixture
-def setup_client(tmp_path: Any) -> Any:
-    settings = _integration_settings(tmp_path)
     database = Database(settings.database_url)
-    app = create_app(settings=settings, database=database)
+    app = create_app(
+        settings=settings,
+        database=database,
+        plugins=(AgentBrokerPlugin(settings=agent_settings),),
+    )
     app.include_router(agent_admin_router)
     controller = _Controller()
     catalog = ProviderCatalog(
@@ -304,9 +322,11 @@ def setup_client(tmp_path: Any) -> Any:
     )
     with TestClient(app) as client:
         # The disabled-plugin test seam still has a fully initialized
-        # repository bundle after lifespan startup.
+        # agent repository bundle after lifespan startup.
+        agent_repositories = RepositoryBundle(app.state.session_factory)
+        app.state.agent_repositories = agent_repositories
         app.state.agent_provisioning = AgentProvisioningService(
-            repositories=app.state.repositories,
+            repositories=agent_repositories,
             sessions=app.state.session_factory,
             topology=app.state.agent_topology_provider,
             catalog=catalog,

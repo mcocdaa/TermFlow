@@ -67,15 +67,15 @@ from termflow_protocol.messages import (
 from termflow_protocol.topology import TopologySnapshot
 
 from termflow_control_plane.connections.event_hub import EventHub, EventSubscriber
-from termflow_control_plane.persistence.models import (
+from termflow_control_plane.persistence.models import Instance
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
     AgentBinding,
     AgentInboxItem,
-    Instance,
     PaneObservationCursor,
     Watch,
     WatchDelivery,
 )
-from termflow_control_plane.persistence.repositories import (
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
     AgentInboxRepository,
     WatchDeliveryRepository,
     WatchRepository,

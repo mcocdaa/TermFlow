@@ -41,7 +41,7 @@ use crate::auth::{
     NativeAuthState,
 };
 
-/// The Agent stream endpoint (`termflow_control_plane.api.agent_stream`,
+/// The Agent stream endpoint (`termflow_control_plane.plugins.agent_broker.api.agent_stream`,
 /// plan §13.1 / M6.2), pinned at compile time so the WebView cannot point
 /// the stream anywhere outside the issuer's `/api/` surface.
 pub const AGENT_STREAM_PATH: &str = "/api/v1/agent/stream";

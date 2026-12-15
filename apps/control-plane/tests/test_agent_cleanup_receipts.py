@@ -7,11 +7,14 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.cleanup import (
     AgentCleanupCoordinator,
     CleanupReceiptSeed,
     create_deletion_manifest,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 

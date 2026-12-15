@@ -14,11 +14,8 @@ import pytest_asyncio
 from sqlalchemy import event, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from termflow_control_plane.auth.tokens import hash_token
-from termflow_control_plane.persistence.models import AgentToken, Base
-from termflow_control_plane.persistence.repositories import (
-    RepositoryBundle,
-    digest_secret,
-)
+from termflow_control_plane.persistence.models import Base
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.auth import (
     SCOPE_TERMINAL_OBSERVE,
     SCOPE_TERMINAL_WRITE,
@@ -26,6 +23,10 @@ from termflow_control_plane.plugins.agent_broker.auth import (
     AgentTokenAuthError,
     AgentTokenPrincipal,
     require_agent_token,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentToken
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 
 

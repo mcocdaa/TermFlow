@@ -45,10 +45,6 @@ from termflow_protocol.mcp import (
     WatchListResult,
 )
 
-from termflow_control_plane.persistence.repositories import (
-    PanePolicyRepository,
-    RepositoryBundle,
-)
 from termflow_control_plane.plugins.agent_broker.agent.terminal_ports import (
     ContinuationPort,
     TermFlowToolError,
@@ -59,6 +55,12 @@ from termflow_control_plane.plugins.agent_broker.auth import (
     SCOPE_TERMINAL_OBSERVE,
     SCOPE_TERMINAL_WRITE,
     AgentTokenPrincipal,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    PanePolicyRepository,
 )
 
 #: Pane id row that expresses explicit all-panes observe consent (§10:

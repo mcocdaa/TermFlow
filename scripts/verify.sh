@@ -16,6 +16,7 @@ npm run test:run
 npm run typecheck
 npm run build --workspaces --if-present
 uv sync --frozen --all-packages
+uv run --frozen --all-packages python -m pytest -q tests/test_architecture_boundaries.py
 uv run --frozen --all-packages python -m pytest -q
 uv run --frozen --all-packages ruff check .
 uv run --frozen --all-packages mypy packages/protocol/src apps/control-plane/src apps/node/src

@@ -10,8 +10,10 @@ from termflow_control_plane.config import Settings
 from termflow_control_plane.connections.event_hub import EventHub
 from termflow_control_plane.connections.terminal_hub import TerminalHub
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.stream_hub import AgentStreamHub
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 ADMIN_TOKEN = "admin-token-that-is-long-enough-for-tests"
 DEV_ORIGIN = "http://127.0.0.1:8000"
@@ -150,7 +152,7 @@ async def test_epoch_watcher_syncs_hubs_when_cookie_request_advanced_store_first
                 sessions,
                 terminal_hub,
                 event_hub,
-                AgentStreamHub(),
+                AgentStreamHub().synchronize_epoch,
                 stop,
             )
         )

@@ -14,9 +14,10 @@ Computer A                              B Docker
 │ 私有 tmux server/session     │ WSS   │ 身份/元数据 SQLite         │
 │ control-mode + 远程 client PTY├─────▶│ 在线路由/终端转发仅内存    │
 │ 每 Term 一个主动 Bridge      │       │ Web C：独立 Vue SPA        │
-└──────────────────────────────┘       └─────────────┬──────────────┘
-                                                    │ HTTP/WS
-                                           浏览器/手机/未来 App、EXE
+└──────────────────────────────┘       │ Agent Broker 插件 (可选)   │
+                                       └─────────────┬──────────────┘
+                                                     │ HTTP/WS/SSE
+                                            浏览器 / 桌面 / 移动原生客户端 (Tauri)
 ```
 
 ## 连接所有权
@@ -55,11 +56,17 @@ B 是单 worker：在线连接、Pane 拓扑、远程 terminal owner 和订阅�
 多 A 并不要求 Kafka。只有未来 B 需要多副本、跨进程路由时，才应在抽象边界后评估
 NATS、Kafka 或其他外部消息系统。
 
-## 客户端与未来 Agent
+## 客户端与 Agent Broker 插件
 
-Web C 只通过公开 HTTP/WebSocket 契约与 B 通信，不读取 B 数据库。未来 App、EXE、Linux
-桌面包与它平级复用同一契约，并通过系统浏览器的 OAuth/PKCE 授权而不是复制 Web 登录逻辑。
-C 向 B 提交的 Agent 输入始终是普通文本；键盘、粘贴、输入法或未来可选的
-C 端语音转文字都只是客户端本地输入方式，音频不进入 C→B 协议。规划型 Agent
-可放在 B 附近，但必须经过同一鉴权、审计和输入接口，不能绕过协议直接碰 A 的
-tmux socket。
+Web C 与原生 Tauri 客户端（Windows、Linux、macOS、Android、iOS Simulator）共用
+`@termflow/client-contracts`（由 `packages/protocol` 与后端公开模型代码生成）、
+`@termflow/client-core` 和 `@termflow/client-ui`，统一通过公开 HTTP/WebSocket/SSE
+契约与 B 通信，不读取 B 数据库。原生客户端通过系统浏览器的 OAuth/PKCE + DPoP 授权，
+并将网络传输和令牌签名收口在 Rust 层。
+
+Agent Broker 作为控制面一等插件（`plugins/agent_broker/`）经 `BFeaturePlugin` 接口接入 B，
+与核心终端转发、认证、设备管理和持久化严格单向解耦：核心层不反向导入 `plugins.agent_broker`，
+也不硬编码具体运行时；OpenCode 仅作为 `AgentRuntimeBackend` 的参考实现运行在插件层。
+C 向 B 提交的 Agent 输入始终是普通文本；键盘、粘贴或输入法都是客户端本地输入方式，音频不进入
+C→B 协议。Agent 运行时必须经过 B 的 MCP 鉴权、审批流与审计边界，不能绕过协议直接接触 A 的
+tmux socket（详见 [Agent Broker 架构与契约](agent-broker.md)）。

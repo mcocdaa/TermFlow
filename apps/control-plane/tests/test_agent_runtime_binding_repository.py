@@ -7,8 +7,11 @@ import pytest_asyncio
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.models import AgentRuntimeBinding
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.repositories import digest_secret
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentRuntimeBinding
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 
 @pytest_asyncio.fixture

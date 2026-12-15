@@ -9,10 +9,11 @@ plugin registry and composition root workstreams.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import NewType, Protocol, runtime_checkable
+from typing import Any, NewType, Protocol, runtime_checkable
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -368,3 +369,110 @@ class BFeaturePlugin(Protocol):
     async def startup(self, context: BFeatureContext) -> None: ...
 
     async def shutdown(self) -> None: ...
+
+
+ScopeResolver = Callable[[str, str], str | None]
+"""Map ``(request_path, http_method)`` to an OAuth/CLI scope name or ``None``."""
+
+
+@runtime_checkable
+class DeletionLifecycleHook(Protocol):
+    """Core resource deletion lifecycle hook implemented by feature plugins.
+
+    Allows plugins to react to core Computer (``installation``) and Term
+    (``term``) deletions without core importing any plugin module.
+    """
+
+    async def on_missing_target(
+        self,
+        request: Any,
+        *,
+        target_kind: str,
+        target_id: UUID,
+    ) -> Any | None: ...
+
+    async def on_before_delete(
+        self,
+        request: Any,
+        *,
+        target_kind: str,
+        target_id: UUID,
+        term_ids: tuple[UUID, ...] = (),
+    ) -> Any | None: ...
+
+
+class DeletionLifecycleRegistry:
+    """Ordered registry for plugin-owned deletion lifecycle hooks."""
+
+    def __init__(self) -> None:
+        self._hooks: list[tuple[str, DeletionLifecycleHook]] = []
+
+    def register(self, owner: str, hook: DeletionLifecycleHook) -> None:
+        _require_non_empty(owner, "deletion hook owner")
+        if not isinstance(hook, DeletionLifecycleHook):
+            raise TypeError(f"hook does not satisfy DeletionLifecycleHook: {hook!r}")
+        self._hooks.append((owner, hook))
+
+    async def on_missing_target(
+        self,
+        request: Any,
+        *,
+        target_kind: str,
+        target_id: UUID,
+    ) -> Any | None:
+        for _, hook in self._hooks:
+            response = await hook.on_missing_target(
+                request,
+                target_kind=target_kind,
+                target_id=target_id,
+            )
+            if response is not None:
+                return response
+        return None
+
+    async def on_before_delete(
+        self,
+        request: Any,
+        *,
+        target_kind: str,
+        target_id: UUID,
+        term_ids: tuple[UUID, ...] = (),
+    ) -> Any | None:
+        deferred_response: Any | None = None
+        for _, hook in self._hooks:
+            response = await hook.on_before_delete(
+                request,
+                target_kind=target_kind,
+                target_id=target_id,
+                term_ids=term_ids,
+            )
+            if response is not None and deferred_response is None:
+                deferred_response = response
+        return deferred_response
+
+
+@runtime_checkable
+class BFeatureAppHooks(Protocol):
+    """Optional app-lifecycle integration hooks for first-party B plugins."""
+
+    def is_enabled(self) -> bool: ...
+
+    def mount_app(self, app: Any, *, enabled: bool) -> None: ...
+
+    def register_deletion_hooks(self, registry: DeletionLifecycleRegistry) -> None: ...
+
+    def register_scope_resolvers(self) -> tuple[ScopeResolver, ...]: ...
+
+    async def prepare_lifespan(
+        self,
+        app: Any,
+        *,
+        schema_ready: bool,
+        schema_reason: str | None,
+    ) -> None: ...
+
+    async def enter_lifespan(self, stack: AsyncExitStack, app: Any) -> None: ...
+
+    async def purge_expired(self, *, now: datetime) -> dict[str, int]: ...
+
+    async def synchronize_auth_epoch(self, epoch: int) -> None: ...

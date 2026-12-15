@@ -16,8 +16,6 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from termflow_control_plane.errors import TermFlowError
-from termflow_control_plane.persistence.models import AgentBinding, AgentRuntimeBinding
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.provider_catalog import (
     ProviderCatalog,
     canonicalize_profile_config,
@@ -29,6 +27,13 @@ from termflow_control_plane.plugins.agent_broker.agent.runtime_registry import (
 from termflow_control_plane.plugins.agent_broker.agent.runtime_supervisor import (
     RuntimeNotReadyError,
     SupervisorConnector,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
+    AgentBinding,
+    AgentRuntimeBinding,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_control_plane.plugins.protocol import RuntimeRef, RuntimeStatus
 

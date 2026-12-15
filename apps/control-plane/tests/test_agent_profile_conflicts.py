@@ -7,8 +7,10 @@ from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from termflow_control_plane.api.agent_admin import _update_profile_and_invalidate_bindings
-from termflow_control_plane.persistence.models import (
+from termflow_control_plane.plugins.agent_broker.api.agent_admin import (
+    _update_profile_and_invalidate_bindings,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import (
     AgentBinding,
     AgentProfile,
     AgentProviderDisclosureAcceptance,
@@ -16,7 +18,9 @@ from termflow_control_plane.persistence.models import (
     AgentToken,
     PanePolicy,
 )
-from termflow_control_plane.persistence.repositories import RepositoryBundle
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 
 def _create_profile(

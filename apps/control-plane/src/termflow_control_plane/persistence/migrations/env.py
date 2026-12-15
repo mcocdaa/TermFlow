@@ -5,6 +5,9 @@ from sqlalchemy import engine_from_config, pool
 from sqlalchemy.engine import Connection
 
 from termflow_control_plane.persistence.models import Base
+from termflow_control_plane.plugins.loader import load_plugin_models
+
+load_plugin_models()
 
 config = context.config
 target_metadata = Base.metadata

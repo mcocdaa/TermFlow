@@ -23,12 +23,8 @@ import pytest_asyncio
 from sqlalchemy import event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from termflow_control_plane.auth.epoch import persisted_authentication_epoch
-from termflow_control_plane.persistence.models import (
-    ApprovalRequest,
-    AuthenticationState,
-    Base,
-)
-from termflow_control_plane.persistence.repositories import RepositoryBundle, digest_secret
+from termflow_control_plane.persistence.models import AuthenticationState, Base
+from termflow_control_plane.persistence.repositories import digest_secret
 from termflow_control_plane.plugins.agent_broker.agent.approval_audit import (
     ApprovalAuditWriter,
 )
@@ -46,6 +42,10 @@ from termflow_control_plane.plugins.agent_broker.auth import (
     SCOPE_TERMINAL_OBSERVE,
     SCOPE_TERMINAL_WRITE,
     AgentTokenPrincipal,
+)
+from termflow_control_plane.plugins.agent_broker.persistence.models import ApprovalRequest
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
 )
 from termflow_protocol.keys import canonical_key_bytes
 from termflow_protocol.mcp import (

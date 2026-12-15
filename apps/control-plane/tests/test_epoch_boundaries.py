@@ -17,8 +17,10 @@ from termflow_control_plane.config import Settings
 from termflow_control_plane.connections.event_hub import EventHub
 from termflow_control_plane.connections.terminal_hub import TerminalHub
 from termflow_control_plane.persistence.database import Database
-from termflow_control_plane.persistence.repositories import RepositoryBundle
 from termflow_control_plane.plugins.agent_broker.agent.stream_hub import AgentStreamHub
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 from termflow_protocol import MessageType, TerminalOpenedPayload, WireMessage
 
 
@@ -204,7 +206,7 @@ async def test_epoch_watcher_retries_after_transient_database_error(monkeypatch)
             sessions,
             terminal_hub,
             event_hub,
-            AgentStreamHub(),
+            AgentStreamHub().synchronize_epoch,
             stop,
         )
     )

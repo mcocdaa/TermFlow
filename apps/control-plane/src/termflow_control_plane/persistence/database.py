@@ -20,6 +20,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from termflow_control_plane.plugins.loader import load_plugin_models
+
 from .models import AuditEvent, Base, EnrollmentToken, Installation, Instance
 
 logger = logging.getLogger(__name__)
@@ -465,8 +467,9 @@ def _upgrade_core(connection: Connection) -> None:
 
 
 def _upgrade_agent(connection: Connection) -> None:
-    """Apply and validate the Agent-owned chain after core is healthy."""
+    """Apply and validate plugin-owned migrations after core is healthy."""
 
+    load_plugin_models()
     _upgrade(connection, "head", validator=_validate_head_schema)
 
 

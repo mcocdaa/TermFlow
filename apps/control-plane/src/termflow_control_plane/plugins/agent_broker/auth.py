@@ -19,7 +19,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from termflow_control_plane.auth.tokens import hash_token
-from termflow_control_plane.persistence.repositories import RepositoryBundle, decode_scopes
+from termflow_control_plane.persistence.repositories import decode_scopes
+from termflow_control_plane.plugins.agent_broker.persistence.repositories import (
+    AgentRepositoryBundle as RepositoryBundle,
+)
 
 #: Token scope required for pane reads and watch management (plan §10).
 SCOPE_TERMINAL_OBSERVE = "terminal.observe"

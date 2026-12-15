@@ -15,7 +15,6 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from termflow_control_plane.persistence.models import AgentEvent
 from termflow_control_plane.plugins.agent_broker.agent.agui_projection import (
     AGUI_PERMISSION_CUSTOM,
     AGUI_STATE_PATH,
@@ -23,6 +22,7 @@ from termflow_control_plane.plugins.agent_broker.agent.agui_projection import (
     ProjectionDropCounts,
     project_agent_event,
 )
+from termflow_control_plane.plugins.agent_broker.persistence.models import AgentEvent
 
 CONVERSATION_ID = UUID("11111111-1111-1111-1111-111111111111")
 RUN_ID = UUID("22222222-2222-2222-2222-222222222222")
