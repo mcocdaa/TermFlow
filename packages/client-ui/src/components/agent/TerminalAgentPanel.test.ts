@@ -218,3 +218,50 @@ it('does not clear an initial deep link while its requested conversation is load
   expect(w.emitted('selectConversation')?.at(-1)).toEqual(['c2'])
   w.unmount()
 })
+
+it('ignores Enter and Escape during CJK IME composition while renaming in header and history', async () => {
+  const runtime = createFakeRuntime()
+  runtime.api.agents.getSetup = vi.fn(async () => ({ state: 'ready', term_id: 't1', binding_id: 'b1', profiles: [], disclosure: null })) as never
+  runtime.api.agents.listConversations = vi.fn(async () => ({
+    conversations: [{ conversation_id: 'c1', binding_id: 'b1', title: '初始标题', status: 'open', created_at: '', updated_at: '' }],
+  })) as never
+  const updateConversation = vi.fn(async () => ({ conversation_id: 'c1', title: '中文标题' }))
+  runtime.api.agents.updateConversation = updateConversation as never
+
+  const w = mount(TerminalAgentPanel, {
+    props: { termId: 't1', conversationId: 'c1', open: true },
+    global: { plugins: [createClientUi(runtime)], stubs: { AgentChatSession: true } },
+  })
+  await flushPromises()
+
+  // Header inline rename
+  await w.get('[data-agent-panel-title]').trigger('click')
+  const headerInput = w.get('[data-agent-rename-input]')
+  await headerInput.setValue('zhongwen')
+  await headerInput.trigger('keydown', { key: 'Enter', isComposing: true })
+  await headerInput.trigger('keydown', { key: 'Enter', keyCode: 229 })
+  await headerInput.trigger('keydown', { key: 'Escape', isComposing: true })
+  expect(updateConversation).not.toHaveBeenCalled()
+  expect(w.find('[data-agent-rename-input]').exists()).toBe(true)
+
+  await headerInput.setValue('中文标题')
+  await headerInput.trigger('keydown', { key: 'Enter', isComposing: false })
+  await flushPromises()
+  expect(updateConversation).toHaveBeenCalledWith('c1', { title: '中文标题' })
+
+  // History inline rename
+  updateConversation.mockClear()
+  await w.get('[data-action="toggle-agent-history"]').trigger('click')
+  await w.get('[data-action="rename-history-conversation"]').trigger('click')
+  const historyInput = w.get('[data-agent-history-rename-input]')
+  await historyInput.setValue('lishi')
+  await historyInput.trigger('keydown', { key: 'Enter', isComposing: true })
+  await historyInput.trigger('keydown', { key: 'Enter', keyCode: 229 })
+  await historyInput.trigger('keydown', { key: 'Escape', isComposing: true })
+  expect(updateConversation).not.toHaveBeenCalled()
+  expect(w.find('[data-agent-history-rename-input]').exists()).toBe(true)
+
+  await historyInput.trigger('keydown', { key: 'Escape', isComposing: false })
+  expect(w.find('[data-agent-history-rename-input]').exists()).toBe(false)
+  w.unmount()
+})

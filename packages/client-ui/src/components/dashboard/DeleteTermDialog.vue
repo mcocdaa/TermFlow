@@ -1,14 +1,15 @@
 <template>
-  <div class="dialog-backdrop" @click.self="cancel">
-    <section
-      ref="panel"
-      class="dialog-panel delete-term-dialog"
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="delete-term-title"
-      aria-describedby="delete-term-description"
-      @keydown="trapFocus"
-    >
+  <dialog
+    ref="dialogEl"
+    class="native-modal dialog-panel delete-term-dialog"
+    role="alertdialog"
+    aria-labelledby="delete-term-title"
+    aria-describedby="delete-term-description"
+    @cancel.prevent="onCancel"
+    @close="onClose"
+    @click="onBackdropClick"
+  >
+    <div class="dialog-surface">
       <h2 id="delete-term-title">{{ t('dashboard.deleteDialog.title') }}</h2>
       <div id="delete-term-description">
         <p>{{ t('dashboard.deleteDialog.desc1') }}<strong>{{ term.name }}</strong>{{ locale === 'en' ? ` (${term.instance_id}).` : `（${term.instance_id}）。` }}</p>
@@ -35,51 +36,33 @@
           @click="$emit('confirm', term.instance_id)"
         >{{ pending ? t('dashboard.deleteDialog.deleting') : t('dashboard.deleteDialog.confirm') }}</button>
       </div>
-    </section>
-  </div>
+    </div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import { useModalDialog } from '../../composables/useModalDialog'
 import { useI18n } from '../../i18n'
 import type { TermSummary } from '../../types'
 const { t, locale } = useI18n()
 
 const props = defineProps<{ term: TermSummary; pending: boolean; error: string; cleanupJobId?: string }>()
 const emit = defineEmits<{ confirm: [instanceId: string]; cancel: [] }>()
-const panel = ref<HTMLElement | null>(null)
+const dialogEl = ref<HTMLDialogElement | null>(null)
 const cancelButton = ref<HTMLButtonElement | null>(null)
-let restoreFocus: HTMLElement | null = null
+
+const { closeDialog, onCancel, onClose, onBackdropClick } = useModalDialog({
+  dialogRef: dialogEl,
+  open: () => true,
+  onDismiss: cancel,
+  initialFocus: () => cancelButton.value,
+  backdropDismiss: () => !props.pending,
+})
 
 function cancel() {
-  if (!props.pending) emit('cancel')
+  if (props.pending) return
+  closeDialog(true)
+  emit('cancel')
 }
-
-function trapFocus(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    if (!props.pending) {
-      event.preventDefault()
-      cancel()
-    }
-    return
-  }
-  if (event.key !== 'Tab' || !panel.value) return
-  const focusable = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled)')]
-  const first = focusable[0]
-  const last = focusable.at(-1)
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault()
-    last?.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first?.focus()
-  }
-}
-
-onMounted(async () => {
-  restoreFocus = document.activeElement as HTMLElement | null
-  await nextTick()
-  cancelButton.value?.focus()
-})
-onBeforeUnmount(() => { if (restoreFocus?.isConnected) restoreFocus.focus() })
 </script>

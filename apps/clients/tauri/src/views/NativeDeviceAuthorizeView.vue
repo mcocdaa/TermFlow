@@ -3,17 +3,21 @@
     <div class="auth-card device-auth-card">
       <header class="native-device-heading">
         <div><p class="eyebrow">{{ t('deviceAuth.eyebrow') }}</p><h1>{{ t('nativeDevice.title') }}</h1></div>
-        <button
-          data-action="toggle-locale"
-          class="text-button locale-toggle-button"
-          type="button"
-          :aria-label="t('app.switchLangAria')"
-          :title="t('app.switchLangAria')"
-          @click="toggleLocale"
-        >
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-          <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
-        </button>
+        <HoverTooltip :text="t('app.switchLangAria')" placement="bottom">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              data-action="toggle-locale"
+              class="text-button locale-toggle-button"
+              type="button"
+              :aria-label="t('app.switchLangAria')"
+              @click="toggleLocale"
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
+            </button>
+          </template>
+        </HoverTooltip>
       </header>
 
       <template v-if="started">
@@ -21,7 +25,7 @@
           <div class="native-device-details">
             <div class="device-code" aria-live="polite">
               <span class="form-hint">{{ codeLabel }}</span>
-              <div class="device-code-value"><strong>{{ response?.user_code }}</strong><button class="icon-button" type="button" data-action="copy-device-code" :aria-label="t('nativeDevice.copyCode')" :title="t('nativeDevice.copyCode')" :disabled="busy" @click="copyCode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16M5.5 8h9A1.5 1.5 0 0 1 16 9.5v9A1.5 1.5 0 0 1 14.5 20h-9A1.5 1.5 0 0 1 4 18.5v-9A1.5 1.5 0 0 1 5.5 8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></button></div>
+              <div class="device-code-value"><strong>{{ response?.user_code }}</strong><HoverTooltip :text="t('nativeDevice.copyCode')" wrap><template #default="{ triggerProps }"><button v-bind="triggerProps" class="icon-button" type="button" data-action="copy-device-code" :aria-label="t('nativeDevice.copyCode')" :disabled="busy" @click="copyCode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16M5.5 8h9A1.5 1.5 0 0 1 16 9.5v9A1.5 1.5 0 0 1 14.5 20h-9A1.5 1.5 0 0 1 4 18.5v-9A1.5 1.5 0 0 1 5.5 8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></button></template></HoverTooltip></div>
             </div>
             <div class="native-device-server">
               <span class="form-hint">{{ t('nativeDevice.serverUrl') }}</span>
@@ -51,7 +55,7 @@ import { ApiError } from '@termflow/client-core'
 import { arch, platform } from '@tauri-apps/plugin-os'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ThemedQrCode, useBottomToast, useClientRuntime, useI18n } from '@termflow/client-ui'
+import { HoverTooltip, ThemedQrCode, useBottomToast, useClientRuntime, useI18n } from '@termflow/client-ui'
 import { beginNativeDeviceAuthorization, verifyNativeConnection } from '../nativeAuth'
 import { buildVersion } from '../buildVersion'
 import { prepareNativeServer } from '../serverPreparation'

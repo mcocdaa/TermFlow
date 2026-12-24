@@ -1,12 +1,31 @@
 <template>
-  <div v-if="open" class="dialog-backdrop" @click.self="close">
-    <section class="dialog-panel protection-dialog" role="dialog" aria-modal="true" aria-labelledby="protection-dialog-title" @keydown="onKeydown">
+  <dialog
+    v-if="open"
+    ref="dialogEl"
+    class="native-modal dialog-panel protection-dialog"
+    aria-labelledby="protection-dialog-title"
+    @cancel.prevent="onCancel"
+    @close="onClose"
+    @click="onBackdropClick"
+  >
+    <div class="dialog-surface">
       <header>
         <div>
           <p class="eyebrow">{{ t('settings.totp.securityCheckEyebrow') }}</p>
           <h2 id="protection-dialog-title">{{ targetEnabled ? t('settings.totp.protectionLabel') : t('settings.totp.disableTitle') }}</h2>
         </div>
-        <button data-action="close-protection-dialog" class="icon-button icon-only" type="button" :aria-label="t('common.close')" @click="close"><X :size="18" aria-hidden="true" /></button>
+        <HoverTooltip :text="t('common.close')">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              data-action="close-protection-dialog"
+              class="icon-button icon-only"
+              type="button"
+              :aria-label="t('common.close')"
+              @click="close"
+            ><X :size="18" aria-hidden="true" /></button>
+          </template>
+        </HoverTooltip>
       </header>
       <form class="security-form" @submit.prevent="submit">
         <label for="protection-admin-token">{{ t('settings.totp.adminToken') }}</label>
@@ -19,16 +38,18 @@
           <button class="primary-button" type="submit" :disabled="busy">{{ busy ? t('settings.totp.verifying') : t('common.confirm') }}</button>
         </div>
       </form>
-    </section>
-  </div>
+    </div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
 import type { TotpStatusResponse } from '@termflow/client-contracts'
 import { X } from '@lucide/vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useModalDialog } from '../../composables/useModalDialog'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
+import HoverTooltip from '../common/HoverTooltip.vue'
 
 const { t, locale } = useI18n()
 const props = defineProps<{
@@ -46,6 +67,7 @@ const message = computed(() => {
   return errorKey.value ? t(errorKey.value) : ''
 })
 const busy = ref(false)
+const dialogEl = ref<HTMLDialogElement | null>(null)
 const adminInput = ref<HTMLInputElement | null>(null)
 
 function clearSecrets() {
@@ -54,22 +76,18 @@ function clearSecrets() {
   errorKey.value = ''
 }
 
-function restoreFocus() {
-  void nextTick(() => {
-    if (props.returnFocus?.isConnected) props.returnFocus.focus()
-  })
-}
+const { closeDialog, onCancel, onClose, onBackdropClick } = useModalDialog({
+  dialogRef: dialogEl,
+  open: () => props.open,
+  onDismiss: close,
+  initialFocus: () => adminInput.value,
+  returnFocus: () => props.returnFocus ?? null,
+})
 
 function close() {
   clearSecrets()
+  closeDialog(true)
   emit('close')
-  restoreFocus()
-}
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return
-  event.preventDefault()
-  close()
 }
 
 async function submit() {
@@ -82,9 +100,9 @@ async function submit() {
       ? await runtime.api.security.enableTotpProtection(credentials)
       : await runtime.api.security.disableTotpProtection(credentials)
     clearSecrets()
+    closeDialog(true)
     emit('confirmed', status)
     emit('close')
-    restoreFocus()
   } catch {
     errorKey.value = 'settings.totp.verifyFailed'
   } finally {
@@ -93,7 +111,6 @@ async function submit() {
 }
 
 watch(() => props.open, (open) => {
-  if (open) void nextTick(() => adminInput.value?.focus())
-  else clearSecrets()
-}, { immediate: true })
+  if (!open) clearSecrets()
+})
 </script>

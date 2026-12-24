@@ -1,10 +1,33 @@
 <template>
-  <div class="dialog-backdrop" role="presentation">
-    <section data-action="device-approval-dialog" class="dialog-panel device-approval-dialog" role="dialog" aria-modal="true" aria-labelledby="device-approval-title">
-      <header><div><p class="eyebrow">{{ t('settings.deviceApproval.eyebrow') }}</p><h2 id="device-approval-title">{{ t('settings.clients.authorizeNew') }}</h2></div><button class="icon-button icon-only" type="button" :aria-label="t('common.close')" :title="t('common.close')" @click="emit('closed')">×</button></header>
+  <dialog
+    ref="dialogEl"
+    data-action="device-approval-dialog"
+    class="native-modal dialog-panel device-approval-dialog"
+    aria-labelledby="device-approval-title"
+    @cancel.prevent="onCancel"
+    @close="onClose"
+  >
+    <div class="dialog-surface">
+      <header>
+        <div>
+          <p class="eyebrow">{{ t('settings.deviceApproval.eyebrow') }}</p>
+          <h2 id="device-approval-title">{{ t('settings.clients.authorizeNew') }}</h2>
+        </div>
+        <HoverTooltip :text="t('common.close')">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              class="icon-button icon-only"
+              type="button"
+              :aria-label="t('common.close')"
+              @click="requestClose"
+            ><X :size="18" aria-hidden="true" /></button>
+          </template>
+        </HoverTooltip>
+      </header>
       <form v-if="preview === null" data-action="lookup-device-approval" class="security-form" @submit.prevent="lookup()">
         <label for="device-approval-code">{{ t('settings.deviceApproval.codeLabel') }}</label>
-        <input id="device-approval-code" v-model="userCode" inputmode="text" autocomplete="off" placeholder="ABCD-EFGH" required />
+        <input id="device-approval-code" ref="codeInput" v-model="userCode" inputmode="text" autocomplete="off" placeholder="ABCD-EFGH" required />
         <p v-if="error" role="alert" class="form-error">{{ error }}</p>
         <button class="primary-button" type="submit" :disabled="busy">{{ busy ? t('settings.deviceApproval.lookingUp') : t('common.continue') }}</button>
       </form>
@@ -21,25 +44,50 @@
           <div class="dialog-actions"><button class="secondary-button" type="button" :disabled="busy" @click="approve('deny')">{{ t('settings.deviceApproval.deny') }}</button><button data-action="approve-device" class="primary-button" type="submit" :disabled="busy">{{ t('settings.deviceApproval.allow') }}</button></div>
         </form>
       </template>
-    </section>
-  </div>
+    </div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
+import { X } from '@lucide/vue'
+import { ref } from 'vue'
 import { useBottomToast } from '../../composables/useBottomToast'
 import { useDeviceAuthorizationApproval } from '../../composables/useDeviceAuthorizationApproval'
+import { useModalDialog } from '../../composables/useModalDialog'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
+import HoverTooltip from '../common/HoverTooltip.vue'
 
 const { t } = useI18n()
 const emit = defineEmits<{ approved: []; closed: [] }>()
 const runtime = useClientRuntime()
 const toast = useBottomToast()
+const dialogEl = ref<HTMLDialogElement | null>(null)
+const codeInput = ref<HTMLInputElement | null>(null)
 const { preview, userCode, totpCode, busy, error, success, lookup, decide } = useDeviceAuthorizationApproval(runtime.api.oauth)
+
+const { closeDialog, onCancel, onClose } = useModalDialog({
+  dialogRef: dialogEl,
+  open: () => true,
+  onDismiss: requestClose,
+  initialFocus: () => codeInput.value,
+  backdropDismiss: () => false,
+})
+
+function requestClose() {
+  closeDialog(true)
+  emit('closed')
+}
+
 function formatExpiry(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString() }
 async function approve(decision: 'allow' | 'deny') {
   await decide(decision)
-  if (success.value === 'approved') { toast.show({ text: t('settings.deviceApproval.approvedToast'), tone: 'success' }); emit('approved') }
-  else if (success.value === 'denied') emit('closed')
+  if (success.value === 'approved') {
+    toast.show({ text: t('settings.deviceApproval.approvedToast'), tone: 'success' })
+    closeDialog(true)
+    emit('approved')
+  } else if (success.value === 'denied') {
+    requestClose()
+  }
 }
 </script>

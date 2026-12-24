@@ -42,7 +42,8 @@ describe('EnrollmentDialog', () => {
     expect(wrapper.get('[data-enrollment-field="code"] h3').text()).toBe('注册码')
     expect(wrapper.get('[data-enrollment-field="command"] h3').text()).toBe('终端执行')
     expect(wrapper.get('[data-help="login-command"]').attributes('aria-label')).toBe('终端执行说明')
-    expect(wrapper.get('[role="tooltip"]').text()).toContain('复制到安装有 TermFlow 的电脑上')
+    const tooltips = wrapper.findAll('[role="tooltip"]')
+    expect(tooltips.some((tip) => tip.text().includes('复制到安装有 TermFlow 的电脑上'))).toBe(true)
     expect(wrapper.text()).toContain(code)
     expect(wrapper.text()).toContain(command)
     await wrapper.get('[data-action="copy-command"]').trigger('click')
@@ -97,21 +98,24 @@ describe('EnrollmentDialog', () => {
     wrapper.unmount()
   })
 
-  it('moves focus into the modal, traps Tab, closes with Escape, and restores the invoker', async () => {
+  it('opens a native modal dialog, closes on cancel, resets returnValue, and restores the invoker', async () => {
     const invoker = document.createElement('button')
     document.body.append(invoker)
     invoker.focus()
     const wrapper = mount(EnrollmentDialog, { attachTo: document.body, global: { plugins: [createClientUi(createFakeRuntime())] } })
-    await nextTick()
+    await flushPromises()
 
-    const first = wrapper.get('[data-action="close-enrollment"]').element as HTMLButtonElement
-    const last = wrapper.get('[data-action="create-code"]').element as HTMLButtonElement
+    const dialog = wrapper.get('dialog')
+    const dialogEl = dialog.element as HTMLDialogElement
+    expect(dialogEl.open).toBe(true)
+    expect(dialog.attributes('role')).toBeUndefined()
+    expect(dialog.attributes('aria-modal')).toBeUndefined()
     expect(document.activeElement).toBe(wrapper.get('input[name="computer-name"]').element)
-    last.focus()
-    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Tab' })
-    expect(document.activeElement).toBe(first)
-    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
+
+    dialogEl.returnValue = 'stale'
+    await dialog.trigger('cancel')
     await nextTick()
+    expect(dialogEl.returnValue).toBe('')
     expect(wrapper.emitted('closed')).toHaveLength(1)
     expect(document.activeElement).toBe(invoker)
 
@@ -170,7 +174,7 @@ describe('EnrollmentDialog', () => {
     expect(list).toHaveBeenCalledTimes(2)
     expect(wrapper.emitted('added')).toHaveLength(1)
     expect(wrapper.html()).not.toContain('NEW-CODE')
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('dialog').exists()).toBe(false)
     expect(clearInterval).toHaveBeenCalled()
   })
 })

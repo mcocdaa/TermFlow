@@ -3,17 +3,21 @@
     <div class="auth-card">
       <div class="login-card-heading">
         <h1>{{ t('login.title') }}</h1>
-        <button
-          data-action="toggle-locale"
-          class="text-button locale-toggle-button"
-          type="button"
-          :aria-label="t('app.switchLangAria')"
-          :title="t('app.switchLangAria')"
-          @click="toggleLocale"
-        >
-          <Globe :size="15" aria-hidden="true" />
-          <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
-        </button>
+        <HoverTooltip :text="t('app.switchLangAria')" placement="bottom">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              data-action="toggle-locale"
+              class="text-button locale-toggle-button"
+              type="button"
+              :aria-label="t('app.switchLangAria')"
+              @click="toggleLocale"
+            >
+              <Globe :size="15" aria-hidden="true" />
+              <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
+            </button>
+          </template>
+        </HoverTooltip>
       </div>
       <form @submit.prevent="submit">
         <template v-if="challengeId === null">
@@ -36,6 +40,7 @@ import { Globe } from '@lucide/vue'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, safeMessageFor, type ApiErrorKind } from '@termflow/client-core'
+import HoverTooltip from '../components/common/HoverTooltip.vue'
 import { useSession } from '../composables/useSession'
 import { useI18n } from '../i18n'
 

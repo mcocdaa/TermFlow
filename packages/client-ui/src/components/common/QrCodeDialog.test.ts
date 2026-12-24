@@ -6,7 +6,7 @@ import { createFakeRuntime } from '../../test/fakeRuntime'
 import QrCodeDialog from './QrCodeDialog.vue'
 
 describe('QrCodeDialog', () => {
-  it('is modal, closes by Escape/backdrop, and restores trigger focus', async () => {
+  it('opens a native modal dialog, closes by cancel/backdrop, resets returnValue, and restores trigger focus', async () => {
     const trigger = document.createElement('button')
     document.body.append(trigger)
     trigger.focus()
@@ -24,24 +24,27 @@ describe('QrCodeDialog', () => {
     await nextTick()
     await flushPromises()
 
-    const dialog = wrapper.get('[role="dialog"]')
-    expect(dialog.attributes('aria-modal')).toBe('true')
+    const dialog = wrapper.get('dialog')
+    const dialogEl = dialog.element as HTMLDialogElement
+    expect(dialogEl.open).toBe(true)
+    expect(dialog.attributes('role')).toBeUndefined()
+    expect(dialog.attributes('aria-modal')).toBeUndefined()
     expect(dialog.classes()).toContain('qr-dialog-panel')
     expect(dialog.get('header').classes()).toContain('qr-dialog-heading')
     expect(dialog.get('.themed-qr-code').classes()).toContain('themed-qr-code')
     expect(document.activeElement).toBe(wrapper.get('[data-action="close-qr"]').element)
-    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
-    dialog.element.dispatchEvent(tab)
-    expect(tab.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(wrapper.get('[data-action="close-qr"]').element)
-    await dialog.trigger('keydown', { key: 'Escape' })
+
+    dialogEl.returnValue = 'stale'
+    await dialog.trigger('cancel')
+    expect(dialogEl.returnValue).toBe('')
     expect(wrapper.emitted('close')).toHaveLength(1)
     await nextTick()
     expect(document.activeElement).toBe(trigger)
 
     await wrapper.setProps({ open: false })
     await wrapper.setProps({ open: true })
-    await wrapper.get('.qr-dialog-backdrop').trigger('click')
+    await flushPromises()
+    await wrapper.get('dialog').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(2)
     wrapper.unmount()
     trigger.remove()
@@ -54,7 +57,7 @@ describe('QrCodeDialog', () => {
     })
     await flushPromises()
 
-    const dialog = wrapper.get('[role="dialog"]')
+    const dialog = wrapper.get('dialog')
     expect(dialog.find('p').exists()).toBe(false)
     expect(dialog.attributes('aria-describedby')).toBeUndefined()
   })

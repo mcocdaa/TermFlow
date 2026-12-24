@@ -41,8 +41,8 @@ describe('AuthorizedClientsPanel revoke dialog', () => {
 
     await wrapper.get('button.danger-button').trigger('click')
     await flushPromises()
-    const backdrop = wrapper.get('.dialog-backdrop')
-    const dialog = backdrop.get('[role="alertdialog"]')
+    const dialog = wrapper.get('dialog[role="alertdialog"]')
+    expect((dialog.element as HTMLDialogElement).open).toBe(true)
     expect(dialog.classes()).toContain('dialog-panel')
     expect(dialog.text()).toContain('TermFlow Windows')
     expect(wrapper.get('#revoke-admin-token').element).toBe(document.activeElement)
@@ -55,7 +55,7 @@ describe('AuthorizedClientsPanel revoke dialog', () => {
     await flushPromises()
 
     await wrapper.get('button.danger-button').trigger('click')
-    await wrapper.get('[role="alertdialog"]').trigger('keydown', { key: 'Escape' })
+    await wrapper.get('dialog[role="alertdialog"]').trigger('cancel')
     await flushPromises()
 
     expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false)

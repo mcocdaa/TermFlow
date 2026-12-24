@@ -6,37 +6,49 @@
           <p class="eyebrow">{{ t('nativeConnect.eyebrow') }}</p>
           <h1>{{ t('nativeConnect.title') }}</h1>
         </div>
-        <button
-          data-action="toggle-locale"
-          class="text-button locale-toggle-button"
-          type="button"
-          :aria-label="t('app.switchLangAria')"
-          :title="t('app.switchLangAria')"
-          @click="toggleLocale"
-        >
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-          <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
-        </button>
+        <HoverTooltip :text="t('app.switchLangAria')" placement="bottom">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              data-action="toggle-locale"
+              class="text-button locale-toggle-button"
+              type="button"
+              :aria-label="t('app.switchLangAria')"
+              @click="toggleLocale"
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
+            </button>
+          </template>
+        </HoverTooltip>
       </div>
       <form @submit.prevent="connect">
         <label for="server-url">{{ t('nativeConnect.serverUrl') }}</label><input id="server-url" v-model="issuer" type="url" inputmode="url" autocomplete="url" required />
         <p v-if="message" class="form-error" role="alert">{{ message }}</p>
         <div class="native-auth-options">
-          <button
-            class="primary-button"
-            type="submit"
-            data-action="browser-login"
-            :title="t('nativeConnect.browserLoginTitle')"
-            :disabled="busy"
-          >{{ busy ? t('nativeConnect.waitingBrowser') : t('nativeConnect.browserLogin') }}</button>
-          <button
-            class="secondary-button"
-            type="button"
-            data-action="device-authorize"
-            :title="t('nativeConnect.deviceAuthTitle')"
-            :disabled="busy"
-            @click="connectDevice"
-          >{{ t('nativeConnect.deviceAuth') }}</button>
+          <HoverTooltip :text="t('nativeConnect.browserLoginTitle')">
+            <template #default="{ triggerProps }">
+              <button
+                v-bind="triggerProps"
+                class="primary-button"
+                type="submit"
+                data-action="browser-login"
+                :disabled="busy"
+              >{{ busy ? t('nativeConnect.waitingBrowser') : t('nativeConnect.browserLogin') }}</button>
+            </template>
+          </HoverTooltip>
+          <HoverTooltip :text="t('nativeConnect.deviceAuthTitle')">
+            <template #default="{ triggerProps }">
+              <button
+                v-bind="triggerProps"
+                class="secondary-button"
+                type="button"
+                data-action="device-authorize"
+                :disabled="busy"
+                @click="connectDevice"
+              >{{ t('nativeConnect.deviceAuth') }}</button>
+            </template>
+          </HoverTooltip>
         </div>
       </form>
     </div>
@@ -47,7 +59,7 @@
 import { ApiError } from '@termflow/client-core'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useBottomToast, useClientRuntime, useI18n } from '@termflow/client-ui'
+import { HoverTooltip, useBottomToast, useClientRuntime, useI18n } from '@termflow/client-ui'
 import { authorizeNativeClient, verifyNativeConnection } from '../nativeAuth'
 import { prepareNativeServer } from '../serverPreparation'
 import { canonicalAuthorizeEndpoint, serverConfig } from '../serverConfig'
