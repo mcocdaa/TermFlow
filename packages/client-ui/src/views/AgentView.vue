@@ -55,14 +55,22 @@
                   v-model="renameDraft"
                   maxlength="255"
                   data-agent-rename-input
-                  @keydown.esc.prevent="cancelRename"
+                  @keydown="onRenameKeydown"
                 />
-                <button class="icon-button icon-only" type="submit" data-action="save-conversation-name" :aria-label="t('agent.conversations.saveNameAria')" :title="t('agent.conversations.saveNameAria')">
-                  <Check :size="17" aria-hidden="true" />
-                </button>
-                <button class="icon-button icon-only" type="button" data-action="cancel-conversation-name" :aria-label="t('agent.conversations.cancelNameAria')" :title="t('agent.conversations.cancelNameAria')" @click="cancelRename">
-                  <X :size="17" aria-hidden="true" />
-                </button>
+                <HoverTooltip :text="t('agent.conversations.saveNameAria')">
+                  <template #default="{ triggerProps }">
+                    <button v-bind="triggerProps" class="icon-button icon-only" type="submit" data-action="save-conversation-name" :aria-label="t('agent.conversations.saveNameAria')">
+                      <Check :size="17" aria-hidden="true" />
+                    </button>
+                  </template>
+                </HoverTooltip>
+                <HoverTooltip :text="t('agent.conversations.cancelNameAria')">
+                  <template #default="{ triggerProps }">
+                    <button v-bind="triggerProps" class="icon-button icon-only" type="button" data-action="cancel-conversation-name" :aria-label="t('agent.conversations.cancelNameAria')" @click="cancelRename">
+                      <X :size="17" aria-hidden="true" />
+                    </button>
+                  </template>
+                </HoverTooltip>
               </form>
               <RouterLink
                 v-else
@@ -88,52 +96,66 @@
               >{{ conversations.pendingCount(conversation.conversation_id) }}</span>
             </div>
             <div role="cell" :data-label="t('agent.conversations.col.actions')" class="agent-conversation-table__actions">
-              <RouterLink
-                class="icon-button icon-only"
-                :to="`/terms/${bindingTermId(conversation.binding_id)}?agent=${conversation.conversation_id}`"
-                data-action="open-conversation"
-                :aria-label="t('agent.conversations.openInTermAria', { title: conversationTitle(conversation) })"
-                :title="t('agent.conversations.openInTermTitle')"
-              >
-                <Terminal :size="17" aria-hidden="true" />
-              </RouterLink>
-              <button
-                class="icon-button icon-only"
-                type="button"
-                data-action="rename-conversation"
-                :aria-label="t('agent.conversations.renameAria', { title: conversationTitle(conversation) })"
-                :title="t('agent.conversations.renameTitle')"
-                @click="startRename(conversation)"
-              >
-                <Pencil :size="17" aria-hidden="true" />
-              </button>
-              <button
-                class="icon-button icon-only destructive"
-                type="button"
-                data-action="delete-conversation"
-                :aria-label="t('agent.conversations.deleteAria', { title: conversationTitle(conversation) })"
-                :title="t('agent.conversations.deleteTitle')"
-                @click="requestDelete(conversation.conversation_id)"
-              >
-                <Trash2 :size="17" aria-hidden="true" />
-              </button>
+              <HoverTooltip :text="t('agent.conversations.openInTermTitle')">
+                <template #default="{ triggerProps }">
+                  <RouterLink
+                    v-bind="triggerProps"
+                    class="icon-button icon-only"
+                    :to="`/terms/${bindingTermId(conversation.binding_id)}?agent=${conversation.conversation_id}`"
+                    data-action="open-conversation"
+                    :aria-label="t('agent.conversations.openInTermAria', { title: conversationTitle(conversation) })"
+                  >
+                    <Terminal :size="17" aria-hidden="true" />
+                  </RouterLink>
+                </template>
+              </HoverTooltip>
+              <HoverTooltip :text="t('agent.conversations.renameTitle')">
+                <template #default="{ triggerProps }">
+                  <button
+                    v-bind="triggerProps"
+                    class="icon-button icon-only"
+                    type="button"
+                    data-action="rename-conversation"
+                    :aria-label="t('agent.conversations.renameAria', { title: conversationTitle(conversation) })"
+                    @click="startRename(conversation)"
+                  >
+                    <Pencil :size="17" aria-hidden="true" />
+                  </button>
+                </template>
+              </HoverTooltip>
+              <HoverTooltip :text="t('agent.conversations.deleteTitle')">
+                <template #default="{ triggerProps }">
+                  <button
+                    v-bind="triggerProps"
+                    class="icon-button icon-only destructive"
+                    type="button"
+                    data-action="delete-conversation"
+                    :aria-label="t('agent.conversations.deleteAria', { title: conversationTitle(conversation) })"
+                    @click="requestDelete(conversation.conversation_id)"
+                  >
+                    <Trash2 :size="17" aria-hidden="true" />
+                  </button>
+                </template>
+              </HoverTooltip>
             </div>
           </article>
         </div>
       </section>
     </template>
 
-    <div v-if="deleteTargetId !== null" class="dialog-backdrop" @click.self="closeDeleteDialog">
-      <section
-        ref="dialogPanel"
-        class="dialog-panel agent-delete-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="agent-delete-confirm-title"
-        aria-describedby="agent-delete-confirm-description"
-        data-agent-delete-dialog
-        @keydown="trapFocus"
-      >
+    <dialog
+      v-if="deleteTargetId !== null"
+      ref="dialogEl"
+      class="native-modal dialog-panel agent-delete-dialog"
+      role="alertdialog"
+      aria-labelledby="agent-delete-confirm-title"
+      aria-describedby="agent-delete-confirm-description"
+      data-agent-delete-dialog
+      @cancel.prevent="onCancel"
+      @close="onClose"
+      @click="onBackdropClick"
+    >
+      <div class="dialog-surface">
         <h2 id="agent-delete-confirm-title">{{ t('agent.conversations.deleteDialogTitle') }}</h2>
         <p id="agent-delete-confirm-description">
           {{ t('agent.conversations.deleteDialogDesc', { title: deleteTargetTitle }) }}
@@ -142,8 +164,8 @@
           <button ref="cancelButton" class="text-button" type="button" data-action="delete-cancel" @click="closeDeleteDialog">{{ t('common.cancel') }}</button>
           <button class="danger-button" type="button" data-action="delete-confirm" @click="confirmDelete">{{ t('agent.conversations.deleteConfirm') }}</button>
         </div>
-      </section>
-    </div>
+      </div>
+    </dialog>
   </div>
 </template>
 
@@ -156,11 +178,14 @@ import type { AgentBindingResponse, AgentConversationResponse } from '@termflow/
 import { ApiError } from '@termflow/client-core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import HoverTooltip from '../components/common/HoverTooltip.vue'
 import { useAgentBroker } from '../composables/useAgentBroker'
 import { useAgentConversations } from '../composables/useAgentConversations'
 import { useBottomToast } from '../composables/useBottomToast'
+import { useModalDialog } from '../composables/useModalDialog'
 import { useI18n } from '../i18n'
 import { useClientRuntime } from '../runtime'
+import { isImeComposing } from '../utils/keyboard'
 
 const { t, locale, translateDynamicText } = useI18n()
 const runtime = useClientRuntime()
@@ -253,16 +278,30 @@ function cancelRename() {
   renameDraft.value = ''
 }
 
+function onRenameKeydown(event: KeyboardEvent) {
+  if (isImeComposing(event)) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    cancelRename()
+  }
+}
+
 async function saveRename(conversationId: string) {
   const updated = await conversations.rename(conversationId, renameDraft.value)
   if (updated !== null) cancelRename()
 }
 
-// Delete confirm dialog (ClosePaneDialog focus-trap pattern).
+// Native modal delete confirm dialog.
 const deleteTargetId = ref<string | null>(null)
-const dialogPanel = ref<HTMLElement | null>(null)
+const dialogEl = ref<HTMLDialogElement | null>(null)
 const cancelButton = ref<HTMLButtonElement | null>(null)
-let restoreFocus: HTMLElement | null = null
+
+const { closeDialog, onCancel, onClose, onBackdropClick } = useModalDialog({
+  dialogRef: dialogEl,
+  open: () => deleteTargetId.value !== null,
+  onDismiss: closeDeleteDialog,
+  initialFocus: () => cancelButton.value,
+})
 
 const deleteTargetTitle = computed(() => {
   const target = conversations.conversations.value.find((conversation) => conversation.conversation_id === deleteTargetId.value)
@@ -270,42 +309,18 @@ const deleteTargetTitle = computed(() => {
 })
 
 function requestDelete(conversationId: string) {
-  restoreFocus = document.activeElement as HTMLElement | null
   deleteTargetId.value = conversationId
-  void nextTick(() => cancelButton.value?.focus())
 }
 
 function closeDeleteDialog() {
   deleteTargetId.value = null
-  void nextTick(() => {
-    if (restoreFocus?.isConnected) restoreFocus.focus()
-    restoreFocus = null
-  })
+  closeDialog(true)
 }
 
 async function confirmDelete() {
   const conversationId = deleteTargetId.value
   closeDeleteDialog()
   if (conversationId !== null) await conversations.remove(conversationId)
-}
-
-function trapFocus(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    cancelButton.value?.click()
-    return
-  }
-  if (event.key !== 'Tab' || dialogPanel.value === null) return
-  const focusable = [...dialogPanel.value.querySelectorAll<HTMLElement>('button:not(:disabled)')]
-  const first = focusable[0]
-  const last = focusable.at(-1)
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault()
-    last?.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first?.focus()
-  }
 }
 
 onMounted(() => {

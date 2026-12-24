@@ -10,17 +10,21 @@
       </div>
       <div class="agent-chat-header__actions">
         <span class="agent-backend-status agent-backend-status--busy">{{ t('agent.backend.busy') }}</span>
-        <button
-          data-action="toggle-locale"
-          class="text-button locale-toggle-button"
-          type="button"
-          :aria-label="t('app.switchLangAria')"
-          :title="t('app.switchLangAria')"
-          @click="toggleLocale"
-        >
-          <Globe :size="15" aria-hidden="true" />
-          <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
-        </button>
+        <HoverTooltip :text="t('app.switchLangAria')" placement="bottom">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              data-action="toggle-locale"
+              class="text-button locale-toggle-button"
+              type="button"
+              :aria-label="t('app.switchLangAria')"
+              @click="toggleLocale"
+            >
+              <Globe :size="15" aria-hidden="true" />
+              <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
+            </button>
+          </template>
+        </HoverTooltip>
       </div>
     </header>
     <div class="agent-chat-body">
@@ -62,6 +66,7 @@ import AgentPartsList, { type AgentConversationPart } from '../components/agent/
 import MobileKeyBar from '../components/terminal/MobileKeyBar.vue'
 import ThemePicker from '../components/settings/ThemePicker.vue'
 import { Globe, Send } from '@lucide/vue'
+import HoverTooltip from '../components/common/HoverTooltip.vue'
 import { useSensitiveAuthorization } from '../composables/useSensitiveAuthorization'
 import { useI18n } from '../i18n'
 import {

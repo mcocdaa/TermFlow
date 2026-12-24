@@ -41,7 +41,7 @@ describe('ServerConnectionPanel', () => {
     expect(trigger.attributes('aria-label')).toBe('显示服务网址二维码')
     await trigger.trigger('click')
     await flushPromises()
-    const dialog = wrapper.get('[role="dialog"]')
+    const dialog = wrapper.get('dialog')
     expect(dialog).toBeTruthy()
     expect(dialog.find('p').exists()).toBe(false)
     expect(dialog.attributes('aria-describedby')).toBeUndefined()

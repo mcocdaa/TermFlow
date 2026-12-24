@@ -51,17 +51,19 @@
       </section>
     </div>
 
-    <div v-if="pendingApproveId !== null" class="dialog-backdrop" @click.self="closeConfirm">
-      <section
-        ref="dialogPanel"
-        class="dialog-panel agent-approval-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="agent-approval-confirm-title"
-        aria-describedby="agent-approval-confirm-description"
-        data-agent-approval-dialog
-        @keydown="trapFocus"
-      >
+    <dialog
+      v-if="pendingApproveId !== null"
+      ref="dialogEl"
+      class="native-modal dialog-panel agent-approval-dialog"
+      role="alertdialog"
+      aria-labelledby="agent-approval-confirm-title"
+      aria-describedby="agent-approval-confirm-description"
+      data-agent-approval-dialog
+      @cancel.prevent="onCancel"
+      @close="onClose"
+      @click="onBackdropClick"
+    >
+      <div class="dialog-surface">
         <h2 id="agent-approval-confirm-title">
           <span v-if="isConfirmTargetCritical" class="agent-risk-badge agent-risk-badge--level-4" style="margin-inline-end: 0.5rem">{{ t('agent.risk.level4') }}</span>
           {{ t('agent.approval.confirmTitle') }}
@@ -96,8 +98,8 @@
             @click="confirmApprove"
           >{{ t('agent.approval.confirmApprove') }}</button>
         </div>
-      </section>
-    </div>
+      </div>
+    </dialog>
   </div>
 </template>
 
@@ -119,6 +121,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { stripAnsiOsc, type AgentHistoryState } from '@termflow/client-core'
 import type { ApprovalResponse } from '@termflow/client-contracts'
 import { useAgentApprovals } from '../../composables/useAgentApprovals'
+import { useModalDialog } from '../../composables/useModalDialog'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
 import { assessRisk, type RiskAssessment } from '../../utils/risk'
@@ -231,11 +234,17 @@ watch(pendingPermissionIds, (next) => {
   if ([...current].some((id) => !before.has(id))) void refresh()
 })
 
-// Approve confirm dialog (ClosePaneDialog focus-trap pattern).
+// Native modal confirm dialog.
 const pendingApproveId = ref<string | null>(null)
-const dialogPanel = ref<HTMLElement | null>(null)
+const dialogEl = ref<HTMLDialogElement | null>(null)
 const cancelButton = ref<HTMLButtonElement | null>(null)
-let restoreFocus: HTMLElement | null = null
+
+const { closeDialog, onCancel, onClose, onBackdropClick } = useModalDialog({
+  dialogRef: dialogEl,
+  open: () => pendingApproveId.value !== null,
+  onDismiss: closeConfirm,
+  initialFocus: () => cancelButton.value,
+})
 
 const criticalAcknowledged = ref(false)
 const isDiff = (text: string | null) => text !== null && isUnifiedDiff(text)
@@ -259,18 +268,13 @@ const isConfirmTargetCritical = computed(() => {
 })
 
 function openConfirm(approvalId: string) {
-  restoreFocus = document.activeElement as HTMLElement | null
   criticalAcknowledged.value = false
   pendingApproveId.value = approvalId
-  void nextTick(() => cancelButton.value?.focus())
 }
 
 function closeConfirm() {
   pendingApproveId.value = null
-  void nextTick(() => {
-    if (restoreFocus?.isConnected) restoreFocus.focus()
-    restoreFocus = null
-  })
+  closeDialog(true)
 }
 
 async function confirmApprove() {
@@ -280,24 +284,5 @@ async function confirmApprove() {
   // dialog simply closes afterwards; errors surface via toasts.
   await decide(approvalId, 'approve')
   closeConfirm()
-}
-
-function trapFocus(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    cancelButton.value?.click()
-    return
-  }
-  if (event.key !== 'Tab' || dialogPanel.value === null) return
-  const focusable = [...dialogPanel.value.querySelectorAll<HTMLElement>('button:not(:disabled)')]
-  const first = focusable[0]
-  const last = focusable.at(-1)
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault()
-    last?.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first?.focus()
-  }
 }
 </script>

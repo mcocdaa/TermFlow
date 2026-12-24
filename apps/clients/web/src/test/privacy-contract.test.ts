@@ -39,7 +39,7 @@ describe('privacy contracts', () => {
       expect(runtime.api.agents.submitMessage).toHaveBeenCalledWith(id, { text: markers[1] })
       const pending = auth.authorize(); await flushPromises()
       await w.get('[name="root_credential"]').setValue(markers[2])
-      await w.get('[role="dialog"] form').trigger('submit'); await flushPromises()
+      await w.get('dialog form').trigger('submit'); await flushPromises()
       expect(await pending).toBe(true)
       expect(runtime.api.sessions.login).toHaveBeenCalledWith(markers[2], expect.any(AbortSignal))
       const persisted = JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, writes: writes.mock.calls, logs: logs.flatMap((spy) => spy.mock.calls), url: router.currentRoute.value.fullPath, browser: window.location.href })

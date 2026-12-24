@@ -1,30 +1,45 @@
 <template>
-  <div v-if="open" class="dialog-backdrop qr-dialog-backdrop" @click.self="requestClose">
-    <section
-      ref="panel"
-      class="dialog-panel qr-dialog-panel"
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="titleId"
-      :aria-describedby="description ? descriptionId : undefined"
-      @keydown="onKeydown"
-    >
+  <dialog
+    v-if="open"
+    ref="dialogEl"
+    class="native-modal dialog-panel qr-dialog-panel"
+    :aria-labelledby="titleId"
+    :aria-describedby="description ? descriptionId : undefined"
+    @cancel.prevent="onCancel"
+    @close="onClose"
+    @click="onBackdropClick"
+  >
+    <div class="dialog-surface">
       <header class="qr-dialog-heading">
         <h2 :id="titleId">{{ title }}</h2>
-        <button ref="closeButton" data-action="close-qr" class="icon-button icon-only" type="button" :aria-label="t('settings.qr.closeAria')" @click="requestClose">
-          <X :size="18" aria-hidden="true" />
-        </button>
+        <HoverTooltip :text="t('settings.qr.closeAria')">
+          <template #default="{ triggerProps }">
+            <button
+              ref="closeButton"
+              v-bind="triggerProps"
+              data-action="close-qr"
+              class="icon-button icon-only"
+              type="button"
+              :aria-label="t('settings.qr.closeAria')"
+              @click="requestClose"
+            >
+              <X :size="18" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
       </header>
       <ThemedQrCode :value="value" :alt="title" />
       <p v-if="description" :id="descriptionId">{{ description }}</p>
-    </section>
-  </div>
+    </div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { nextTick, ref, watch } from 'vue'
+import { ref } from 'vue'
+import { useModalDialog } from '../../composables/useModalDialog'
 import { useI18n } from '../../i18n'
+import HoverTooltip from './HoverTooltip.vue'
 import ThemedQrCode from './ThemedQrCode.vue'
 
 const { t } = useI18n()
@@ -37,41 +52,21 @@ const props = defineProps<{
   returnFocus?: HTMLElement | null
 }>()
 const emit = defineEmits<{ close: [] }>()
-const panel = ref<HTMLElement | null>(null)
+const dialogEl = ref<HTMLDialogElement | null>(null)
 const closeButton = ref<HTMLButtonElement | null>(null)
 const titleId = `qr-title-${crypto.randomUUID()}`
 const descriptionId = `qr-description-${crypto.randomUUID()}`
 
-function restoreFocus() {
-  void nextTick(() => {
-    if (props.returnFocus?.isConnected) props.returnFocus.focus()
-  })
-}
+const { closeDialog, onCancel, onClose, onBackdropClick } = useModalDialog({
+  dialogRef: dialogEl,
+  open: () => props.open,
+  onDismiss: requestClose,
+  initialFocus: () => closeButton.value,
+  returnFocus: () => props.returnFocus ?? null,
+})
 
 function requestClose() {
+  closeDialog(true)
   emit('close')
-  restoreFocus()
 }
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    requestClose()
-    return
-  }
-  if (event.key !== 'Tab' || !panel.value) return
-  const focusable = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')]
-  if (!focusable.length) return
-  const first = focusable[0]
-  const last = focusable.at(-1)
-  if ((event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
-    event.preventDefault()
-    ;(event.shiftKey ? last : first)?.focus()
-  }
-}
-
-watch(() => props.open, (open) => {
-  if (open) void nextTick(() => closeButton.value?.focus())
-  else restoreFocus()
-}, { immediate: true })
 </script>

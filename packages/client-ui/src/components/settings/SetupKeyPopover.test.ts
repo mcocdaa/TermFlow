@@ -7,7 +7,7 @@ afterEach(() => {
 })
 
 describe('SetupKeyPopover', () => {
-  it('opens a non-modal setup-key dialog and emits copy', async () => {
+  it('opens a non-modal native dialog popover and emits copy', async () => {
     const wrapper = mount(SetupKeyPopover, {
       attachTo: document.body,
       props: { setupKey: 'SETUPKEY', copied: false },
@@ -16,11 +16,13 @@ describe('SetupKeyPopover', () => {
 
     expect(trigger.attributes('aria-haspopup')).toBe('dialog')
     expect(trigger.attributes('aria-expanded')).toBe('false')
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('dialog').exists()).toBe(false)
 
     await trigger.trigger('click')
-    const dialog = wrapper.get('[role="dialog"]')
+    const dialog = wrapper.get('dialog')
     expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(dialog.attributes('popover')).toBe('manual')
+    expect(dialog.attributes('role')).toBeUndefined()
     expect(dialog.attributes('aria-modal')).toBeUndefined()
     expect(dialog.get('[data-setup-key]').text()).toBe('SETUPKEY')
 
@@ -39,19 +41,19 @@ describe('SetupKeyPopover', () => {
     const trigger = wrapper.get<HTMLButtonElement>('[data-action="toggle-setup-key"]')
 
     await trigger.trigger('click')
-    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('dialog').exists()).toBe(false)
     expect(document.activeElement).toBe(trigger.element)
 
     await trigger.trigger('click')
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('dialog').exists()).toBe(false)
     expect(document.activeElement).toBe(trigger.element)
 
     await trigger.trigger('click')
     await trigger.trigger('click')
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('dialog').exists()).toBe(false)
     expect(document.activeElement).toBe(trigger.element)
     wrapper.unmount()
   })

@@ -41,6 +41,64 @@ Object.defineProperty(globalThis, 'matchMedia', {
   writable: true,
 })
 
+if (typeof HTMLDialogElement !== 'undefined') {
+  if (!('returnValue' in HTMLDialogElement.prototype)) {
+    const returnValues = new WeakMap<HTMLDialogElement, string>()
+    Object.defineProperty(HTMLDialogElement.prototype, 'returnValue', {
+      get(this: HTMLDialogElement) {
+        return returnValues.get(this) ?? ''
+      },
+      set(this: HTMLDialogElement, value: string) {
+        returnValues.set(this, String(value))
+      },
+      configurable: true,
+    })
+  }
+  if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      value(this: HTMLDialogElement) {
+        this.setAttribute('open', '')
+        this.setAttribute('data-modal', 'true')
+      },
+      configurable: true,
+      writable: true,
+    })
+  }
+  if (typeof HTMLDialogElement.prototype.close !== 'function') {
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      value(this: HTMLDialogElement, returnValue?: string) {
+        if (returnValue !== undefined) this.returnValue = returnValue
+        this.removeAttribute('open')
+        this.removeAttribute('data-modal')
+        this.dispatchEvent(new Event('close'))
+      },
+      configurable: true,
+      writable: true,
+    })
+  }
+}
+
+if (typeof HTMLElement !== 'undefined') {
+  if (typeof HTMLElement.prototype.showPopover !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      value(this: HTMLElement) {
+        this.setAttribute('data-popover-open', 'true')
+      },
+      configurable: true,
+      writable: true,
+    })
+  }
+  if (typeof HTMLElement.prototype.hidePopover !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+      value(this: HTMLElement) {
+        this.removeAttribute('data-popover-open')
+      },
+      configurable: true,
+      writable: true,
+    })
+  }
+}
+
 afterEach(() => {
   localStorage.clear()
   sessionStorage.clear()

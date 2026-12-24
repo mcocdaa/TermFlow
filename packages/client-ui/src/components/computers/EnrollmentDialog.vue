@@ -1,9 +1,28 @@
 <template>
-  <div v-if="open" class="dialog-backdrop" @click.self="close">
-    <section ref="panel" class="dialog-panel" role="dialog" aria-modal="true" aria-labelledby="enrollment-title" @keydown="onDialogKeydown">
+  <dialog
+    v-if="open"
+    ref="dialogEl"
+    class="native-modal dialog-panel"
+    aria-labelledby="enrollment-title"
+    @cancel.prevent="onCancel"
+    @close="onClose"
+    @click="onBackdropClick"
+  >
+    <div class="dialog-surface">
       <header>
         <h2 id="enrollment-title">{{ t('computers.enrollment.title') }}</h2>
-        <button data-action="close-enrollment" class="icon-button icon-only" type="button" :aria-label="t('common.close')" @click="close"><X :size="18" aria-hidden="true" /></button>
+        <HoverTooltip :text="t('common.close')">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              data-action="close-enrollment"
+              class="icon-button icon-only"
+              type="button"
+              :aria-label="t('common.close')"
+              @click="close"
+            ><X :size="18" aria-hidden="true" /></button>
+          </template>
+        </HoverTooltip>
       </header>
       <p v-if="message" role="alert" class="form-error">{{ message }}</p>
       <form v-if="!code" class="enrollment-create-form" @submit.prevent="create()">
@@ -20,27 +39,36 @@
         <section data-enrollment-field="command" class="enrollment-field">
           <div class="enrollment-field-heading">
             <h3>{{ t('computers.enrollment.commandHeading') }}</h3>
-            <span class="help-tooltip">
-              <button data-help="login-command" class="icon-button icon-only" type="button" :aria-label="t('computers.enrollment.commandHelpAria')" aria-describedby="login-command-help" :title="t('computers.enrollment.commandHelpTitle')">
-                <CircleHelp :size="17" aria-hidden="true" />
-              </button>
-              <span id="login-command-help" role="tooltip">{{ t('computers.enrollment.commandHelpText') }}</span>
-            </span>
+            <HoverTooltip :text="t('computers.enrollment.commandHelpText')">
+              <template #default="{ triggerProps }">
+                <button
+                  v-bind="triggerProps"
+                  data-help="login-command"
+                  class="icon-button icon-only"
+                  type="button"
+                  :aria-label="t('computers.enrollment.commandHelpAria')"
+                >
+                  <CircleHelp :size="17" aria-hidden="true" />
+                </button>
+              </template>
+            </HoverTooltip>
           </div>
           <code class="login-command">{{ command }}</code>
         </section>
         <button ref="copyButton" data-action="copy-command" class="primary-button enrollment-copy-button" type="button" @click="copy"><Copy :size="17" aria-hidden="true" />{{ copied ? t('common.copied') : t('computers.enrollment.copyCommand') }}</button>
       </div>
-    </section>
-  </div>
+    </div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
 import { CircleHelp, Copy, X } from '@lucide/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { ApiError, safeMessageFor, type ApiErrorKind } from '@termflow/client-core'
+import { useModalDialog } from '../../composables/useModalDialog'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
+import HoverTooltip from '../common/HoverTooltip.vue'
 
 const { t, locale } = useI18n()
 const emit = defineEmits<{ closed: []; added: [] }>()
@@ -59,10 +87,9 @@ const message = computed(() => {
   if (errorState.value === null) return ''
   return errorState.value.type === 'api' ? safeMessageFor(errorState.value.kind) : t(errorState.value.key)
 })
-const panel = ref<HTMLElement | null>(null)
+const dialogEl = ref<HTMLDialogElement | null>(null)
 const nameInput = ref<HTMLInputElement | null>(null)
 const copyButton = ref<HTMLButtonElement | null>(null)
-const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
 let timer: unknown | null = null
 let enrollmentPollTimer: unknown | null = null
 let pollingEnrollment = false
@@ -72,27 +99,21 @@ const secondsRemaining = computed(() => expiresAt.value === null ? 0 : Math.max(
 function stopTimer() { if (timer !== null) runtime.clock.clearInterval(timer); timer = null }
 function stopEnrollmentPolling() { if (enrollmentPollTimer !== null) runtime.clock.clearInterval(enrollmentPollTimer); enrollmentPollTimer = null }
 function clearSecret() { code.value = null; command.value = ''; expiresAt.value = null; copied.value = false; stopTimer(); stopEnrollmentPolling() }
+
+const { closeDialog, onCancel, onClose, onBackdropClick } = useModalDialog({
+  dialogRef: dialogEl,
+  open: () => open.value,
+  onDismiss: close,
+  initialFocus: () => nameInput.value,
+})
+
 function close() {
   clearSecret()
   open.value = false
+  closeDialog(true)
   emit('closed')
-  void nextTick(() => { if (returnFocus?.isConnected) returnFocus.focus() })
 }
-function focusableElements() {
-  return [...(panel.value?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])]
-}
-function onDialogKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') { event.preventDefault(); close(); return }
-  if (event.key !== 'Tab') return
-  const focusable = focusableElements()
-  if (!focusable.length) return
-  const first = focusable[0]
-  const last = focusable[focusable.length - 1]
-  if ((!event.shiftKey && document.activeElement === last) || (event.shiftKey && document.activeElement === first)) {
-    event.preventDefault()
-    ;(event.shiftKey ? last : first)?.focus()
-  }
-}
+
 function startTimer() {
   stopTimer()
   timer = runtime.clock.setInterval(() => {
@@ -112,8 +133,8 @@ async function pollForEnrollment() {
     if (added === undefined) return
     clearSecret()
     open.value = false
+    closeDialog(true)
     emit('added')
-    void nextTick(() => { if (returnFocus?.isConnected) returnFocus.focus() })
   } catch (error) { if (open.value) errorState.value = error instanceof ApiError ? { type: 'api', kind: error.kind } : { type: 'key', key: 'computers.enrollment.pollError' } }
   finally { pollingEnrollment = false }
 }
@@ -150,6 +171,5 @@ async function create(automatic = false) {
   finally { busy.value = false }
 }
 async function copy() { if (!command.value) return; await runtime.clipboard.writeText(command.value); copied.value = true }
-onMounted(() => nameInput.value?.focus())
-onBeforeUnmount(() => { open.value = false; clearSecret(); if (returnFocus?.isConnected) returnFocus.focus() })
+onBeforeUnmount(() => { open.value = false; clearSecret() })
 </script>

@@ -12,7 +12,10 @@
         :data-state="guideStepState(index + 1)"
         :aria-current="guideStepState(index + 1) === 'current' ? 'step' : undefined"
       >
-        <span class="totp-guide-step-marker" aria-hidden="true">{{ guideStepState(index + 1) === 'complete' ? '✓' : index + 1 }}</span>
+        <span class="totp-guide-step-marker" aria-hidden="true">
+          <Check v-if="guideStepState(index + 1) === 'complete'" :size="14" :stroke-width="2.5" aria-hidden="true" />
+          <template v-else>{{ index + 1 }}</template>
+        </span>
         <span>{{ step }}</span>
       </li>
     </ol>
@@ -77,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import { Check } from '@lucide/vue'
 import type { TotpSetupResponse, TotpStatusResponse } from '@termflow/client-contracts'
 import { computed, onMounted, reactive, ref } from 'vue'
 import ThemedQrCode from '../components/common/ThemedQrCode.vue'

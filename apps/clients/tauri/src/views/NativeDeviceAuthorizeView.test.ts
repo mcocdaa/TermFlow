@@ -126,7 +126,11 @@ describe('NativeDeviceAuthorizeView', () => {
 
     await wrapper.get('[data-action="copy-device-code"]').trigger('click')
     expect(client.clipboard.writeText).toHaveBeenCalledWith('ABCD-EFGH')
-    expect(wrapper.find('[data-action="copy-device-code"]').attributes('title')).toBe('复制设备码')
+    const copyBtn = wrapper.get('[data-action="copy-device-code"]')
+    expect(copyBtn.attributes('title')).toBeUndefined()
+    const copyTip = wrapper.get(`#${copyBtn.attributes('aria-describedby')}`)
+    expect(copyTip.attributes('popover')).toBe('manual')
+    expect(copyTip.text()).toBe('复制设备码')
   })
 
   it('cancels the active session and returns to connect', async () => {

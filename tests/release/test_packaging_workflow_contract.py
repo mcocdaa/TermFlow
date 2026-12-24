@@ -400,15 +400,45 @@ def test_android_release_is_signed_verified_and_iconized() -> None:
         assert required in text
 
 
-def test_unsigned_android_configures_system_bars_after_init_before_build() -> None:
+def test_ci_workflow_enforces_strict_ci_vs_cd_separation() -> None:
+    """PR/push CI runs only fast deterministic checks; packaging stays in CD workflows."""
     workflow = _workflow(CI_WORKFLOW)
-    steps = workflow["jobs"]["tauri-android-unsigned"]["steps"]
+    triggers = workflow[True]
+    jobs = workflow["jobs"]
+    text = CI_WORKFLOW.read_text()
 
-    init = _step_index(steps, "android init --ci")
-    system_bars = _step_index(steps, "configure_android_system_bars.py")
-    build = _step_index(steps, "android build --debug --ci")
-
-    assert init < system_bars < build
+    assert set(triggers) == {"push", "pull_request"}
+    assert set(jobs) == {"verify-clients", "verify-python", "verify-rust", "verify-compose"}
+    for forbidden_job in (
+        "node-install-acceptance",
+        "verify-image",
+        "tauri-desktop-unsigned",
+        "tauri-android-unsigned",
+        "tauri-ios-unsigned",
+    ):
+        assert forbidden_job not in jobs
+    for forbidden_command in (
+        "verify_node_bundle.sh",
+        "build-control-plane-image.sh",
+        "build-node-image.sh",
+        "tauri:build",
+        "android build",
+        "ios build",
+        "docker/build-push-action",
+    ):
+        assert forbidden_command not in text
+    for required_check in (
+        "tests/test_architecture_boundaries.py",
+        "npm run contracts:check",
+        "cargo fmt",
+        "cargo clippy",
+        "cargo test",
+        "deploy/compose.yaml config --quiet",
+        "deploy/compose.agent-live.yaml config --quiet",
+        "deploy/compose.totp-secret.yaml config --quiet",
+        "deploy/compose.release.yaml config --quiet",
+    ):
+        assert required_check in text
 
 
 def test_packaging_workflows_do_not_use_unix_null_device_redirection() -> None:

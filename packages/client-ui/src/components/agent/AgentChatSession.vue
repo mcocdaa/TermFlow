@@ -29,18 +29,21 @@
       >
         {{ canceling ? t('agent.chat.canceling') : t('agent.chat.cancelRun') }}
       </button>
-      <button
-        v-if="variant === 'page'"
-        type="button"
-        class="icon-button icon-only"
-        :disabled="deletePending"
-        :aria-label="t('agent.conversations.deleteTitle')"
-        :title="t('agent.conversations.deleteTitle')"
-        data-action="delete-conversation"
-        @click="deleteConfirm = true"
-      >
-        <Trash2 :size="16" aria-hidden="true" />
-      </button>
+      <HoverTooltip v-if="variant === 'page'" :text="t('agent.conversations.deleteTitle')" placement="bottom">
+        <template #default="{ triggerProps }">
+          <button
+            v-bind="triggerProps"
+            type="button"
+            class="icon-button icon-only"
+            :disabled="deletePending"
+            :aria-label="t('agent.conversations.deleteTitle')"
+            data-action="delete-conversation"
+            @click="deleteConfirm = true"
+          >
+            <Trash2 :size="16" aria-hidden="true" />
+          </button>
+        </template>
+      </HoverTooltip>
     </div>
   </header>
 
@@ -118,6 +121,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { ArrowLeft, Trash2 } from '@lucide/vue'
 import AgentApprovalPanel from './AgentApprovalPanel.vue'
+import HoverTooltip from '../common/HoverTooltip.vue'
 import AgentComposer from './AgentComposer.vue'
 import AgentPartsList, { type AgentConversationPart } from './AgentPartsList.vue'
 import AgentMessageList from './AgentMessageList.vue'

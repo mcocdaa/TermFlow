@@ -2,7 +2,6 @@ export const enMessages: Record<string, string> = {
   // App Shell & Navigation
   'app.skipToMain': 'Skip to main content',
   'app.brandAria': 'TermFlow Dashboard',
-  'app.headerContext': 'Remote Terminal Control',
   'app.switchLangAria': 'Switch Language',
   'app.switchLangBadge': '中文',
   'app.logout': 'Sign Out',

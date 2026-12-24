@@ -1,5 +1,7 @@
 # Android 发布与升级手册
 
+> Status: active | Authority: user-approved
+
 本手册适用于 TermFlow `v0.1.0-rc.5` 及后续 Android APK。`rc.3`、`rc.4`
 使用过不同的 debug 证书，不能直接覆盖安装；`rc.5` 是固定项目签名的升级基线。
 

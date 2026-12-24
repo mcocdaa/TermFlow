@@ -18,17 +18,21 @@
           data-agent-composer-input
           @keydown="onKeydown"
         />
-        <button
-          type="button"
-          class="icon-button icon-only agent-composer__send"
-          :disabled="!canSend"
-          data-action="send-message"
-          :aria-label="t('agent.composer.sendAria')"
-          :title="t('agent.composer.sendAria')"
-          @click="submit"
-        >
-          <Send :size="18" aria-hidden="true" />
-        </button>
+        <HoverTooltip :text="t('agent.composer.sendAria')" wrap>
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              type="button"
+              class="icon-button icon-only agent-composer__send"
+              :disabled="!canSend"
+              data-action="send-message"
+              :aria-label="t('agent.composer.sendAria')"
+              @click="submit"
+            >
+              <Send :size="18" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
       </div>
       <button
         v-if="hasActiveRun"
@@ -71,6 +75,7 @@ import { ApiError } from '@termflow/client-core'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
 import { useBottomToast } from '../../composables/useBottomToast'
+import HoverTooltip from '../common/HoverTooltip.vue'
 
 const { t } = useI18n()
 

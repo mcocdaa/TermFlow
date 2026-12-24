@@ -1,5 +1,7 @@
 # 部署与恢复
 
+> Status: active | Authority: user-approved
+
 ## Control Plane 容器边界
 
 `deploy/Dockerfile.control-plane` 在独立阶段构建 B 与 protocol wheel、Web C `dist`，最终镜像

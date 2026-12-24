@@ -3,30 +3,36 @@
   <div class="app-shell" :class="{ 'is-terminal': terminalLayout, 'is-bare': bareLayout }">
     <header v-if="!terminalLayout && !bareLayout" class="app-header">
       <RouterLink class="brand" to="/" :aria-label="t('app.brandAria')">TermFlow</RouterLink>
-      <span class="header-context">{{ t('app.headerContext') }}</span>
       <ThemePicker />
-      <button
-        data-action="toggle-locale"
-        class="text-button locale-toggle-button"
-        type="button"
-        :aria-label="t('app.switchLangAria')"
-        :title="t('app.switchLangAria')"
-        @click="toggleLocale"
-      >
-        <Globe :size="15" aria-hidden="true" />
-        <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
-      </button>
-      <button
-        v-if="sessionState.authenticated"
-        data-action="logout"
-        class="text-button logout-button"
-        type="button"
-        :aria-label="t('app.logout')"
-        :title="t('app.logout')"
-        @click="logout"
-      >
-        <LogOut :size="18" aria-hidden="true" />
-      </button>
+      <HoverTooltip :text="t('app.switchLangAria')" placement="bottom">
+        <template #default="{ triggerProps }">
+          <button
+            v-bind="triggerProps"
+            data-action="toggle-locale"
+            class="text-button locale-toggle-button"
+            type="button"
+            :aria-label="t('app.switchLangAria')"
+            @click="toggleLocale"
+          >
+            <Globe :size="15" aria-hidden="true" />
+            <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
+          </button>
+        </template>
+      </HoverTooltip>
+      <HoverTooltip v-if="sessionState.authenticated" :text="t('app.logout')" placement="bottom">
+        <template #default="{ triggerProps }">
+          <button
+            v-bind="triggerProps"
+            data-action="logout"
+            class="text-button logout-button"
+            type="button"
+            :aria-label="t('app.logout')"
+            @click="logout"
+          >
+            <LogOut :size="18" aria-hidden="true" />
+          </button>
+        </template>
+      </HoverTooltip>
     </header>
     <aside v-if="!terminalLayout && !bareLayout" class="side-nav" :aria-label="t('nav.mainAria')">
       <RouterLink to="/" :aria-label="t('nav.dashboard')"><LayoutDashboard :size="18" aria-hidden="true" /><span class="nav-label">{{ t('nav.dashboard') }}</span></RouterLink>
@@ -52,6 +58,7 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import ThemePicker from './components/settings/ThemePicker.vue'
 import BottomToast from './components/common/BottomToast.vue'
+import HoverTooltip from './components/common/HoverTooltip.vue'
 import AgentSensitiveReauthDialog from './components/agent/AgentSensitiveReauthDialog.vue'
 import { useAgentBroker } from './composables/useAgentBroker'
 import { useSession } from './composables/useSession'

@@ -15,16 +15,20 @@
       </button>
       <button type="button" class="mobile-key-btn" :disabled="disabled" @click="special('Escape')">Esc</button>
       <button type="button" class="mobile-key-btn" :disabled="disabled" @click="special('Tab')">Tab</button>
-      <button
-        type="button"
-        class="mobile-key-btn"
-        :disabled="disabled || !usablePrefix"
-        :aria-pressed="modifierController.state.prefix"
-        :title="usablePrefix ? t('terminal.mobileKeybar.prefixReported', { prefix }) : t('terminal.mobileKeybar.prefixUnreported')"
-        @click="sendPrefix"
-      >
-        <span class="mobile-keybar__label">{{ t('terminal.mobileKeybar.prefix') }}</span>
-      </button>
+      <HoverTooltip :text="usablePrefix ? t('terminal.mobileKeybar.prefixReported', { prefix }) : t('terminal.mobileKeybar.prefixUnreported')" wrap>
+        <template #default="{ triggerProps }">
+          <button
+            v-bind="triggerProps"
+            type="button"
+            class="mobile-key-btn"
+            :disabled="disabled || !usablePrefix"
+            :aria-pressed="modifierController.state.prefix"
+            @click="sendPrefix"
+          >
+            <span class="mobile-keybar__label">{{ t('terminal.mobileKeybar.prefix') }}</span>
+          </button>
+        </template>
+      </HoverTooltip>
 
       <!-- Navigation keys -->
       <span class="mobile-keybar-divider" aria-hidden="true" />
@@ -54,6 +58,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, watch } from 'vue'
 import { keyNotationBytes, type MobileModifierController, type ModifierKey } from '@termflow/client-core'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
+import HoverTooltip from '../common/HoverTooltip.vue'
 
 const { t } = useI18n()
 const props = withDefaults(defineProps<{

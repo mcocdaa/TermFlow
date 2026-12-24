@@ -14,53 +14,67 @@
   >
     <header class="terminal-agent-panel__header">
       <div class="terminal-agent-panel__toolbar" :aria-label="t('agent.panel.toolsAria')">
-        <button
-          v-if="!mobilePage"
-          type="button"
-          class="icon-button icon-only"
-          data-action="drag-agent"
-          :aria-label="t('agent.panel.dragAria')"
-          :title="t('agent.panel.dragAria')"
-          @pointerdown.stop.prevent="beginDrag"
-        >
-          <Move :size="17" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="icon-button icon-only"
-          data-action="new-agent-conversation"
-          :aria-label="t('agent.panel.newConversation')"
-          :title="t('agent.panel.newConversation')"
-          :disabled="!isReady || mutating"
-          @click="createConversation"
-        >
-          <MessageSquarePlus :size="17" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="icon-button icon-only"
-          data-action="toggle-agent-history"
-          :aria-label="t('agent.panel.history')"
-          :title="t('agent.panel.history')"
-          :aria-expanded="historyOpen ? 'true' : 'false'"
-          :disabled="!isReady"
-          @click="historyOpen = !historyOpen"
-        >
-          <History :size="17" aria-hidden="true" />
-        </button>
-        <button
-          v-if="bindingId"
-          type="button"
-          class="icon-button icon-only"
-          data-action="toggle-agent-settings"
-          :aria-label="t('agent.panel.settingsAria')"
-          :title="t('agent.panel.settingsTitle')"
-          :aria-expanded="settingsOpen ? 'true' : 'false'"
-          :disabled="!isReady || mutating"
-          @click="toggleSettings"
-        >
-          <Settings :size="17" aria-hidden="true" />
-        </button>
+        <HoverTooltip v-if="!mobilePage" :text="t('agent.panel.dragAria')" placement="bottom">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              type="button"
+              class="icon-button icon-only"
+              data-action="drag-agent"
+              :aria-label="t('agent.panel.dragAria')"
+              @pointerdown.stop.prevent="beginDrag"
+            >
+              <Move :size="17" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
+        <HoverTooltip :text="t('agent.panel.newConversation')" placement="bottom" wrap>
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              type="button"
+              class="icon-button icon-only"
+              data-action="new-agent-conversation"
+              :aria-label="t('agent.panel.newConversation')"
+              :disabled="!isReady || mutating"
+              @click="createConversation"
+            >
+              <MessageSquarePlus :size="17" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
+        <HoverTooltip :text="t('agent.panel.history')" placement="bottom" wrap>
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              type="button"
+              class="icon-button icon-only"
+              data-action="toggle-agent-history"
+              :aria-label="t('agent.panel.history')"
+              :aria-expanded="historyOpen ? 'true' : 'false'"
+              :disabled="!isReady"
+              @click="historyOpen = !historyOpen"
+            >
+              <History :size="17" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
+        <HoverTooltip v-if="bindingId" :text="t('agent.panel.settingsTitle')" placement="bottom" wrap>
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              type="button"
+              class="icon-button icon-only"
+              data-action="toggle-agent-settings"
+              :aria-label="t('agent.panel.settingsAria')"
+              :aria-expanded="settingsOpen ? 'true' : 'false'"
+              :disabled="!isReady || mutating"
+              @click="toggleSettings"
+            >
+              <Settings :size="17" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
       </div>
       <input
         v-if="renamingId !== null && renamingId === selectedConversationId"
@@ -69,30 +83,36 @@
         class="terminal-agent-panel__rename"
         data-agent-rename-input
         :aria-label="t('agent.conversations.renameTitle')"
-        @keydown.enter.prevent="commitRename"
-        @keydown.esc="cancelRename"
+        @keydown="onRenameKeydown"
         @blur="commitRename"
       />
-      <button
-        v-else
-        type="button"
-        class="terminal-agent-panel__title"
-        data-agent-panel-title
-        :title="t('agent.conversations.renameTitle')"
-        @click="beginRename(selectedConversationId)"
-      >{{ panelTitle }}</button>
+      <HoverTooltip v-else :text="t('agent.conversations.renameTitle')" placement="bottom">
+        <template #default="{ triggerProps }">
+          <button
+            v-bind="triggerProps"
+            type="button"
+            class="terminal-agent-panel__title"
+            data-agent-panel-title
+            @click="beginRename(selectedConversationId)"
+          >{{ panelTitle }}</button>
+        </template>
+      </HoverTooltip>
       <div class="terminal-agent-panel__actions">
-        <button
-          ref="closeButton"
-          type="button"
-          class="icon-button icon-only"
-          data-action="close-agent"
-          :aria-label="t('agent.panel.closeAria')"
-          :title="t('agent.panel.closeAria')"
-          @click="emit('close')"
-        >
-          <X :size="18" aria-hidden="true" />
-        </button>
+        <HoverTooltip :text="t('agent.panel.closeAria')" placement="bottom">
+          <template #default="{ triggerProps }">
+            <button
+              ref="closeButton"
+              v-bind="triggerProps"
+              type="button"
+              class="icon-button icon-only"
+              data-action="close-agent"
+              :aria-label="t('agent.panel.closeAria')"
+              @click="emit('close')"
+            >
+              <X :size="18" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
       </div>
     </header>
 
@@ -192,34 +212,41 @@
                 class="terminal-agent-history__rename-input"
                 data-agent-history-rename-input
                 :aria-label="t('agent.conversations.renameTitle')"
-                @keydown.enter.prevent="commitRename"
-                @keydown.esc="cancelRename"
+                @keydown="onRenameKeydown"
                 @blur="commitRename"
                 @click.stop
               />
               <span v-else class="terminal-agent-history__item-title">{{ entry.title || t('agent.panel.untitledConversation') }}</span>
               <span class="terminal-agent-history__item-status">{{ entry.status === 'open' ? t('agent.panel.statusOpen') : t('agent.status.stopped') }}</span>
             </button>
-            <button
-              type="button"
-              class="icon-button icon-only terminal-agent-history__rename"
-              :aria-label="t('agent.conversations.renameAria', { title: entry.title || t('agent.panel.untitledConversation') })"
-              :title="t('agent.conversations.renameTitle')"
-              data-action="rename-history-conversation"
-              @click="beginRename(entry.conversation_id)"
-            >
-              <Pencil :size="14" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="icon-button icon-only terminal-agent-history__delete"
-              :aria-label="t('agent.conversations.deleteAria', { title: entry.title || t('agent.panel.untitledConversation') })"
-              :title="t('agent.conversations.deleteTitle')"
-              data-action="delete-history-conversation"
-              @click="deleteHistoryConversation(entry.conversation_id)"
-            >
-              <Trash2 :size="14" aria-hidden="true" />
-            </button>
+            <HoverTooltip :text="t('agent.conversations.renameTitle')">
+              <template #default="{ triggerProps }">
+                <button
+                  v-bind="triggerProps"
+                  type="button"
+                  class="icon-button icon-only terminal-agent-history__rename"
+                  :aria-label="t('agent.conversations.renameAria', { title: entry.title || t('agent.panel.untitledConversation') })"
+                  data-action="rename-history-conversation"
+                  @click="beginRename(entry.conversation_id)"
+                >
+                  <Pencil :size="14" aria-hidden="true" />
+                </button>
+              </template>
+            </HoverTooltip>
+            <HoverTooltip :text="t('agent.conversations.deleteTitle')">
+              <template #default="{ triggerProps }">
+                <button
+                  v-bind="triggerProps"
+                  type="button"
+                  class="icon-button icon-only terminal-agent-history__delete"
+                  :aria-label="t('agent.conversations.deleteAria', { title: entry.title || t('agent.panel.untitledConversation') })"
+                  data-action="delete-history-conversation"
+                  @click="deleteHistoryConversation(entry.conversation_id)"
+                >
+                  <Trash2 :size="14" aria-hidden="true" />
+                </button>
+              </template>
+            </HoverTooltip>
           </div>
         </div>
         <p v-if="error" class="agent-panel-error" role="alert">{{ error }}</p>
@@ -253,6 +280,8 @@ import { useFloatingPanel, type FloatingPanelResizeEdge } from '../../composable
 import { agentReasonMessage, useTermAgent } from '../../composables/useTermAgent'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
+import { isImeComposing } from '../../utils/keyboard'
+import HoverTooltip from '../common/HoverTooltip.vue'
 import AgentChatSession from './AgentChatSession.vue'
 import AgentPanePicker from './AgentPanePicker.vue'
 import AgentSetupForm from './AgentSetupForm.vue'
@@ -346,13 +375,16 @@ const isReady = computed(() => setup.value?.state === 'ready')
 const selectedEntry = computed(() => conversations.value.find((entry) => entry.conversation_id === selectedConversationId.value) ?? null)
 const renamingId = ref<string | null>(null)
 const renameDraft = ref('')
-const renameInput = ref<HTMLInputElement | null>(null)
+const renameInput = ref<HTMLInputElement | HTMLInputElement[] | null>(null)
 function beginRename(conversationId: string | null) {
   if (conversationId === null || mutating.value) return
   const entry = conversations.value.find((item) => item.conversation_id === conversationId)
   renameDraft.value = entry?.title?.trim() ?? ''
   renamingId.value = conversationId
-  void nextTick(() => renameInput.value?.select())
+  void nextTick(() => {
+    const input = Array.isArray(renameInput.value) ? renameInput.value[0] : renameInput.value
+    input?.select()
+  })
 }
 async function commitRename() {
   const id = renamingId.value
@@ -369,6 +401,15 @@ async function commitRename() {
   }
 }
 function cancelRename() { renamingId.value = null }
+function onRenameKeydown(event: KeyboardEvent) {
+  if (isImeComposing(event)) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    void commitRename()
+  } else if (event.key === 'Escape') {
+    cancelRename()
+  }
+}
 const panelTitle = computed(() => selectedEntry.value?.title?.trim() || (selectedConversationId.value ? t('agent.panel.defaultChatTitle') : t('agent.panel.aria')))
 const disclosureRecoveryRequired = computed(() => setup.value?.state === 'unavailable' && (
   setup.value.reason_code === 'binding_disclosure_stale'

@@ -1,5 +1,7 @@
 # Agent Broker durable local deployment
 
+> Status: active | Authority: user-approved
+
 This runbook owns the stable v0.2.0 B + Web C + OpenCode deployment. It does
 not authorize cleanup of an older Compose project, container, network, or
 volume; preserve those resources until their exact IDs are separately reviewed.

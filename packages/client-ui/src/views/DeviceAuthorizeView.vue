@@ -4,17 +4,21 @@
       <header class="authorize-card-heading">
         <div><p class="eyebrow">{{ t('deviceAuth.eyebrow') }}</p><h1 id="device-authorize-title">{{ t('deviceAuth.title') }}</h1></div>
         <div class="authorize-card-actions">
-          <button
-            data-action="toggle-locale"
-            class="text-button locale-toggle-button"
-            type="button"
-            :aria-label="t('app.switchLangAria')"
-            :title="t('app.switchLangAria')"
-            @click="toggleLocale"
-          >
-            <Globe :size="15" aria-hidden="true" />
-            <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
-          </button>
+          <HoverTooltip :text="t('app.switchLangAria')" placement="bottom">
+            <template #default="{ triggerProps }">
+              <button
+                v-bind="triggerProps"
+                data-action="toggle-locale"
+                class="text-button locale-toggle-button"
+                type="button"
+                :aria-label="t('app.switchLangAria')"
+                @click="toggleLocale"
+              >
+                <Globe :size="15" aria-hidden="true" />
+                <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
+              </button>
+            </template>
+          </HoverTooltip>
           <RouterLink data-action="back-to-login" class="secondary-button" to="/login">{{ t('deviceAuth.backToLogin') }}</RouterLink>
         </div>
       </header>
@@ -58,6 +62,7 @@
 
 <script setup lang="ts">
 import { Globe } from '@lucide/vue'
+import HoverTooltip from '../components/common/HoverTooltip.vue'
 import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ThemedQrCode from '../components/common/ThemedQrCode.vue'

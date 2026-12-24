@@ -2,11 +2,22 @@
   <div class="name-editor">
     <template v-if="editing">
       <label class="sr-only" :for="`computer-name-${computerId}`">{{ t('computers.nameEditor.label') }}</label>
-      <input :id="`computer-name-${computerId}`" v-model="draft" name="display-name" maxlength="128" @keydown.esc="cancel" @keydown.enter.prevent="save" />
+      <input :id="`computer-name-${computerId}`" v-model="draft" name="display-name" maxlength="128" @keydown="onInputKeydown" />
       <button data-action="save-name" class="primary-button compact" type="button" :disabled="busy" @click="save">{{ t('common.save') }}</button>
       <button class="text-button compact" type="button" @click="cancel">{{ t('common.cancel') }}</button>
     </template>
-    <button v-else data-action="edit-name" class="name-edit-trigger" type="button" :aria-label="t('computers.nameEditor.editAria', { name: currentName })" :title="t('computers.nameEditor.editTitle')" @click="begin"><strong>{{ currentName }}</strong></button>
+    <HoverTooltip v-else :text="t('computers.nameEditor.editTitle')">
+      <template #default="{ triggerProps }">
+        <button
+          v-bind="triggerProps"
+          data-action="edit-name"
+          class="name-edit-trigger"
+          type="button"
+          :aria-label="t('computers.nameEditor.editAria', { name: currentName })"
+          @click="begin"
+        ><strong>{{ currentName }}</strong></button>
+      </template>
+    </HoverTooltip>
     <p v-if="message" role="alert" class="form-error">{{ message }}</p>
   </div>
 </template>
@@ -16,6 +27,8 @@ import { computed, ref, watch } from 'vue'
 import { ApiError, safeMessageFor, type ApiErrorKind } from '@termflow/client-core'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'
+import { isImeComposing } from '../../utils/keyboard'
+import HoverTooltip from '../common/HoverTooltip.vue'
 
 const { t, locale } = useI18n()
 const props = defineProps<{ computerId: string; displayName: string }>()
@@ -38,6 +51,15 @@ function validName(value: string) {
 }
 function begin() { draft.value = currentName.value; errorState.value = null; editing.value = true }
 function cancel() { draft.value = currentName.value; errorState.value = null; editing.value = false }
+function onInputKeydown(event: KeyboardEvent) {
+  if (isImeComposing(event)) return
+  if (event.key === 'Escape') {
+    cancel()
+  } else if (event.key === 'Enter') {
+    event.preventDefault()
+    void save()
+  }
+}
 async function save() {
   if (!validName(draft.value)) { errorState.value = { type: 'key', key: 'computers.nameEditor.invalid' }; return }
   const previous = currentName.value

@@ -6,16 +6,21 @@
     <div data-server-field class="server-field">
       <div class="server-field-heading">
         <span id="server-url-label" data-server-label class="field-label">{{ t('settings.server.urlLabel') }}</span>
-        <button
-          ref="qrTrigger"
-          data-action="show-server-qr"
-          class="icon-button icon-only server-qr-trigger"
-          type="button"
-          :aria-label="t('settings.server.qrAria')"
-          @click="qrOpen = true"
-        >
-          <QrCode :size="18" aria-hidden="true" />
-        </button>
+        <HoverTooltip :text="t('settings.server.qrAria')">
+          <template #default="{ triggerProps }">
+            <button
+              ref="qrTrigger"
+              v-bind="triggerProps"
+              data-action="show-server-qr"
+              class="icon-button icon-only server-qr-trigger"
+              type="button"
+              :aria-label="t('settings.server.qrAria')"
+              @click="qrOpen = true"
+            >
+              <QrCode :size="18" aria-hidden="true" />
+            </button>
+          </template>
+        </HoverTooltip>
       </div>
       <div class="server-address-row" aria-labelledby="server-url-label">
         <code id="server-url-value" data-server-issuer>{{ issuer }}</code>
@@ -35,6 +40,7 @@
 <script setup lang="ts">
 import { QrCode } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import HoverTooltip from '../common/HoverTooltip.vue'
 import QrCodeDialog from '../common/QrCodeDialog.vue'
 import { useI18n } from '../../i18n'
 import { useClientRuntime } from '../../runtime'

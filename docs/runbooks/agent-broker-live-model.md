@@ -1,5 +1,7 @@
 # Agent Broker live-model verification runbook
 
+> Status: active | Authority: user-approved
+
 This is a manual, deployment-only gate for the v0.2.0 Agent Broker. It is
 separate from static contracts, the LLM-free OpenCode smoke test, and the
 disposable proxy checks: a result is evidence for one recorded deployment, not

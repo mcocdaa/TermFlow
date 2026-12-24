@@ -1,5 +1,7 @@
 # Web C 使用与主题
 
+> Status: active | Authority: ai-derived
+
 Web C 是独立客户端，只调用 B 的公开 `/api/v1` HTTP 和 WebSocket 契约。它和 B 构建进
 同一个 Docker 镜像是为了简化部署，不代表它可以读取 B 的 Python 模块或 SQLite。
 

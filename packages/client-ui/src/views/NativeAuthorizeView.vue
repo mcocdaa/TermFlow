@@ -3,17 +3,21 @@
     <div class="auth-card consent-card">
       <header class="authorize-card-heading">
         <div><p class="eyebrow">{{ t('nativeAuth.eyebrow') }}</p><h1>{{ t('nativeAuth.title') }}</h1></div>
-        <button
-          data-action="toggle-locale"
-          class="text-button locale-toggle-button"
-          type="button"
-          :aria-label="t('app.switchLangAria')"
-          :title="t('app.switchLangAria')"
-          @click="toggleLocale"
-        >
-          <Globe :size="15" aria-hidden="true" />
-          <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
-        </button>
+        <HoverTooltip :text="t('app.switchLangAria')" placement="bottom">
+          <template #default="{ triggerProps }">
+            <button
+              v-bind="triggerProps"
+              data-action="toggle-locale"
+              class="text-button locale-toggle-button"
+              type="button"
+              :aria-label="t('app.switchLangAria')"
+              @click="toggleLocale"
+            >
+              <Globe :size="15" aria-hidden="true" />
+              <span class="locale-toggle-badge locale-badge">{{ t('app.switchLangBadge') }}</span>
+            </button>
+          </template>
+        </HoverTooltip>
       </header>
       <p v-if="loading">{{ t('nativeAuth.loading') }}</p>
       <template v-else-if="preview">
@@ -42,6 +46,7 @@
 
 <script setup lang="ts">
 import { Globe } from '@lucide/vue'
+import HoverTooltip from '../components/common/HoverTooltip.vue'
 import type { OAuthAuthorizationPreviewResponse } from '@termflow/client-contracts'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'

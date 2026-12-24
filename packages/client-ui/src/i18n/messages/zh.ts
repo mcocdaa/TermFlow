@@ -2,7 +2,6 @@ export const zhMessages: Record<string, string> = {
   // App Shell & Navigation
   'app.skipToMain': '跳到主要内容',
   'app.brandAria': 'TermFlow 控制中心',
-  'app.headerContext': '远程终端控制',
   'app.switchLangAria': '切换语言',
   'app.switchLangBadge': 'EN',
   'app.logout': '退出登录',
