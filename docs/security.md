@@ -1,11 +1,26 @@
 # 安全与隐私
 
-## 权限等价性
+> Status: active | Authority: mixed (Part I user-approved; Part II ai-derived)
+
+## Part I: User Design
+
+*Persistent owner intent (`Authority: user-approved`). Never silently overwrite, dilute, or drop these security redlines.*
+
+- **权限等价与零持久化**：Admin 控制权限等同于受管 `tmux` 会话的可信终端权限；B 只存 token SHA-256 哈希与元数据，不持久化终端内容、输入正文或录像。
+- **传输与凭据隔离**：公网 B 必须使用 HTTPS/WSS，非回环明文配置启动即拒绝；Admin Token 不写 URL、浏览器存储或前端日志；原生客户端所有 HTTP/WS 传输与 DPoP 签名收口在 Rust 层，Access Token 不进入 JavaScript 环境。
+- **独立密钥与不可恢复红线**：TOTP 主密钥与数据库卷分离；验证器丢失只能由容器主机管理员通过 `termflow-control auth totp reset` 复位，不提供 Web/App 绕过恢复。
+- **不可信运行时工具层主控**：Agent 运行时按不可信第三方对待，权限映射固定为 `"*": "deny"` + `termflow_*: allow`；证据等级严格区分，低等级静态/mock 验收不得冒充容器或 live 模型证明。
+
+## Part II: AI-Derived Implementation
+
+*Replaceable implementation layer (`Authority: ai-derived`) serving Part I.*
+
+### 权限等价性
 
 向 shell Pane 输入普通文字本质上可以执行命令。Admin 控制权限等同于对这些 tmux
 会话的可信终端控制权限；TermFlow 不把已认证控制方的文字做命令沙箱。
 
-## 凭据与授权载体
+### 凭据与授权载体
 
 - Admin Token：管理 B，查看和控制全部 Instance；
 - Installation Credential：只能为本机注册 Instance；
@@ -46,7 +61,7 @@ Computer 的注册时间由 B 创建 Installation 时记录，最近在线时间
 访问设备的本地时区显示，不附加 GMT、UTC 或其他时区缩写。不同 C 设备看到的当地钟表
 时间可以不同，但对应同一个 B 记录的时间点。
 
-## 原生客户端的 DPoP nonce 与流式通道
+### 原生客户端的 DPoP nonce 与流式通道
 
 原生客户端（Tauri：Windows/macOS/Linux/Android/iOS）用 DPoP 绑定 access token；B 为每个
 JWK thumbprint 维护一个 nonce。nonce 在生命周期前半段保持稳定（`DpopVerifier` 只在剩余
@@ -76,13 +91,13 @@ WebSocket 认证失败在 **accept 之后** 以 4401/4403/4429 关闭：accept �
 的 `/api/v1/bridge/connect` 目前仍是 accept 前 close，等 A 升级到包含同一约定的版本后
 再统一。
 
-## 本地边界
+### 本地边界
 
 每个 Instance 使用独立、绝对且不可与默认 tmux 混淆的 `-S <socket>`。能访问这个
 socket 的同 OS 用户进程视为可信。`termflow kill` 只操作精确解析出的 Instance UUID、
 经过命令行身份核对的 Bridge pid 和该 Instance 的显式 socket。
 
-## 网络与持久化
+### 网络与持久化
 
 公网 B 必须使用 HTTPS/WSS；明文 HTTP/WS 只允许 `127.0.0.1`、`localhost` 或 `::1`。
 DNS、TLS、反向代理和可选 mTLS 由部署者的外部边缘服务负责，TermFlow 容器只接收代理转发的
@@ -121,7 +136,7 @@ attestation。CI 引用完整 commit SHA 且权限最小化。
 容器默认只映射 loopback。需要远程访问时，应使用可信反向代理终止 TLS，并保护
 Admin Token。不要把数据库、A 配置、Bridge 日志或 tmux socket 上传为诊断附件。
 
-## Agent Broker v0.2.0 的运行时边界与证据等级
+### Agent Broker v0.2.0 的运行时边界与证据等级
 
 参考部署中的 B 不直接操作 Docker。生产运行时门禁由
 `HttpHealthRuntimeClient` 对 OpenCode 的 `/global/health` 发起带 Basic Auth 的探测；
@@ -131,7 +146,7 @@ TermFlow 工具；URL 和 AgentToken 通过 Compose 环境变量的 `{env:}` 插
 token 写入镜像或持久化卷。普通 B 重启不会自行推进 epoch，撤销或 profile 变更才会使旧
 epoch 失效。
 
-### 运行时出网边界
+#### 运行时出网边界
 
 OpenCode 运行时是第三方代码，模型输出的工具调用由它执行，因此按"不可信运行时"对待。
 TermFlow 的控制分两层：

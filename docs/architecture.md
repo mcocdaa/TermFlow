@@ -1,6 +1,21 @@
 # TermFlow 架构
 
-## 心智模型
+> Status: active | Authority: mixed (Part I user-approved; Part II ai-derived)
+
+## Part I: User Design
+
+*Persistent owner intent (`Authority: user-approved`). Never silently overwrite, dilute, or drop these boundaries.*
+
+- **A 权威所有权**：Computer A 持有本地私有 `tmux` server/session、权威终端 `rows/cols` 与主动出站 WSS Bridge；CLI 退出、客户端关闭或 B 断线绝不终止 `tmux` 会话，C 不能改写 A 的终端尺寸。
+- **B 无状态终端中继**：Control Plane B 为单 worker 进程，SQLite 仅保存身份、token 哈希与不含正文的审计元数据；终端输入、输出、屏幕快照与重连缓冲不持久化。
+- **核心与插件单向解耦**：Agent Broker 作为 `BFeaturePlugin` 一等插件接入 B，核心层禁止静态或动态导入 `plugins.agent_broker` 或硬编码具体运行时；Agent 必须经由 B 的 MCP 鉴权与审批流访问终端，不能绕过协议接触 A 的 `tmux` socket。
+- **客户端协议独立**：Web C 与原生 Tauri 客户端共用公开 HTTP/WebSocket/SSE 契约与生成 DTO，不读取 B 数据库。
+
+## Part II: AI-Derived Implementation
+
+*Replaceable implementation layer (`Authority: ai-derived`) serving Part I.*
+
+### 心智模型
 
 一次 `termflow login` 注册一个 Computer。一个 `termflow new` 创建一个 Term；每个 Term
 有自己的 UUID、私有状态目录、tmux socket、tmux server、受管理 Session 和 Bridge
@@ -20,7 +35,7 @@ Computer A                              B Docker
                                             浏览器 / 桌面 / 移动原生客户端 (Tauri)
 ```
 
-## 连接所有权
+### 连接所有权
 
 Bridge 主动建立并长期维护到 B 的一条 WSS，这让 NAT 后面的电脑无需开放端口。CLI 只负责
 登录 Computer，以及创建、附着、诊断和停止本地 Term；CLI 退出或 tmux client detach
@@ -40,14 +55,14 @@ HTTP/WS 进程和 Web 静态文件，A、Tauri 工程以及构建工具不在镜
 [安全与隐私](security.md#运行时出网边界)）。把 B 的 default bridge 标成
 `internal: true` 会切断该 host-publish 路径，因此不能用它代替 capability 网络的隔离。
 
-## 尺寸与显示
+### 尺寸与显示
 
 终端 rows/cols 以 A 权威尺寸为准：优先最近活动的本地 tmux client，没有本地 client 时
 使用 A 最后观察值，再兜底 80×24。C 不能改变 A 的 rows/cols。网页上的 50%、75%、
 100%、适应窗口、手机双指缩放、拖动和聚焦 Pane 都只改变 C 的 viewport；显式“tmux
 zoom”动作才会改变真实 Session 布局。
 
-## B 的边界
+### B 的边界
 
 B 是单 worker：在线连接、Pane 拓扑、远程 terminal owner 和订阅队列都在进程内存中，因此不得横向启动
 多个 worker。SQLite 只保存 Installation、Instance、token 哈希、一次性注册码状态与
@@ -56,7 +71,7 @@ B 是单 worker：在线连接、Pane 拓扑、远程 terminal owner 和订阅�
 多 A 并不要求 Kafka。只有未来 B 需要多副本、跨进程路由时，才应在抽象边界后评估
 NATS、Kafka 或其他外部消息系统。
 
-## 客户端与 Agent Broker 插件
+### 客户端与 Agent Broker 插件
 
 Web C 与原生 Tauri 客户端（Windows、Linux、macOS、Android、iOS Simulator）共用
 `@termflow/client-contracts`（由 `packages/protocol` 与后端公开模型代码生成）、

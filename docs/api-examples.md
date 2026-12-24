@@ -1,5 +1,7 @@
 # API 示例
 
+> Status: active | Authority: ai-derived
+
 以下命令假设 B 在本机，变量由安全的 shell 环境或 secret manager 注入。公网部署时将 URL
 替换为 `https://relay.example.com`；事件和终端 WebSocket 也必须相应使用 `wss://`。示例
 不会执行 `echo "$TERMFLOW_ADMIN_TOKEN"`。这些资源请求假设 TOTP 未启用；启用后先用

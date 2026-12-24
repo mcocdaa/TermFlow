@@ -1,5 +1,7 @@
 # 排障指南
 
+> Status: active | Authority: ai-derived
+
 所有检查默认只读，不要用默认 tmux socket 猜测 Instance。
 
 ## 基础检查

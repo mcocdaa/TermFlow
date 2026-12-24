@@ -1,5 +1,7 @@
 # GitHub Actions 构建与发布
 
+> Status: active | Authority: user-approved
+
 本页描述仓库当前实际存在的 Actions。工作流文件本身是执行事实来源；本页只解释如何
 选择入口、读取产物和判断发布是否成功。
 

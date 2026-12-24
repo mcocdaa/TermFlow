@@ -116,3 +116,20 @@ def test_operator_docs_keep_current_boundaries_install_and_native_contracts() ->
         assert contract in operations
     for contract in ("Package C · Native Clients", "Windows x64 · NSIS", "GitHub Release"):
         assert contract in github_actions
+
+
+def test_four_layer_documentation_architecture_contract() -> None:
+    """Enforce Four-Layer docs invariants and CI wiring."""
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, "scripts/check_docs_architecture.py"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr or result.stdout
+
+    ci_workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "scripts/check_docs_architecture.py" in ci_workflow

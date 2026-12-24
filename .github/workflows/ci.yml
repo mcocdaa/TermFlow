@@ -73,8 +73,10 @@ jobs:
       - name: Sync locked workspace
         run: uv sync --frozen --all-packages
 
-      - name: Verify architecture boundaries and host-path hygiene
-        run: uv run --frozen --all-packages python -m pytest -q tests/test_architecture_boundaries.py
+      - name: Verify architecture boundaries, host-path hygiene, and docs ledger
+        run: |
+          uv run --frozen --all-packages python -m pytest -q tests/test_architecture_boundaries.py
+          uv run --frozen --all-packages python scripts/check_docs_architecture.py
 
       - name: Test Python workspace
         run: uv run --frozen --all-packages python -m pytest -q --junitxml=.ci/pytest.xml
