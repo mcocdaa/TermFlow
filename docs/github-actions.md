@@ -7,7 +7,7 @@
 
 | 工作流 | 手动运行 | Tag 运行 | 输出 |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml) | 否 | 否 | 测试、类型检查、Web 构建、Docker 镜像检查、各平台无签名编译 |
+| [`ci.yml`](../.github/workflows/ci.yml) | 否 | 否 | 代码级快检：Python 测试与静态检查、客户端契约/测试/类型检查/Web 构建、Rust `fmt`/`clippy`/`test`、Compose 静态配置校验 |
 | [`package-node.yml`](../.github/workflows/package-node.yml) | 是 | 由 Release 复用 | A：Linux x86_64 bundle、安装器、`SHA256SUMS`；Tag 运行还推送 GHCR 多架构 A 镜像 |
 | [`package-control-plane.yml`](../.github/workflows/package-control-plane.yml) | 是 | 由 Release 复用 | B + Web C Docker tar；Tag 运行还推送 GHCR 多架构镜像 |
 | [`tauri-packages.yml`](../.github/workflows/tauri-packages.yml) | 是 | 由 Release 复用 | C：Windows、Linux、macOS、Android、iOS Simulator |
@@ -136,11 +136,11 @@ Windows/macOS 正式签名、notarization、TestFlight 和应用商店上传仍�
 Android 固定 APK 签名已接入 tag release；密钥建立、备份、候选包和真机门禁见
 [`android-release.md`](android-release.md)。
 
-## CI 与打包的区别
+## CI 与 CD 打包的边界
 
-`ci.yml` 在 push 和 pull request 上运行代码级验证；它会测试客户端/Python、生成契约、做
-类型检查和 Web 构建，并在原生 runner 上做无签名编译。CI 通过不等于已生成可下载的 Windows、
-Android 或 iOS Release 资产；安装包必须看对应的手动 workflow 或 Tag Release Artifact。
+`ci.yml` 在 `push` 与 `pull_request` 上只执行快速、确定性的代码与静态配置校验：Python 测试/边界守卫/`ruff`/`mypy`、客户端契约生成核验/测试/类型检查/工作区构建、Rust `rustfmt`/`clippy`/`cargo test`，以及 `deploy/compose*.yaml` 的静态配置校验（`docker compose ... config --quiet`）。
+
+所有重量级交付产物构建——Docker 镜像构建与容器冒烟、Linux Node PyInstaller bundle 打包，以及 Windows/Linux/macOS/Android/iOS 原生客户端编译与安装包——统一归属 CD 工作流（`package-node.yml`、`package-control-plane.yml`、`tauri-packages.yml`、`release.yml`），仅通过手动 `workflow_dispatch` 或推送 `v*` Tag 触发。
 
 Fork 不需要设置 `TERMFLOW_IMAGE`。默认 Compose 从当前 checkout 构建；Tag workflow 的
 GHCR 名称由当前仓库所有者计算，和运行时 `.env` 无关。

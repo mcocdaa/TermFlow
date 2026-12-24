@@ -275,11 +275,16 @@ def test_delivery_scripts_verify_artifact_contents_and_local_state() -> None:
 
     verifier = Path("scripts/release/verify_control_plane_release_image.sh").read_text()
     workflow = Path(".github/workflows/ci.yml").read_text()
+    control_plane_cd = Path(".github/workflows/package-control-plane.yml").read_text()
     assert "docker run --detach" in verifier
     assert "docker volume create" in verifier
     assert "TERMFLOW_IMAGE" not in verifier
     assert "http://127.0.0.1:18076/healthz" in verifier
-    assert "verify_control_plane_release_image.sh termflow-control-plane:ci" in workflow
+    assert "scripts/release/verify_control_plane_release_image.sh" in control_plane_cd
+    assert "docker compose -f deploy/compose.yaml config --quiet" in workflow
+    assert "docker compose -f deploy/compose.release.yaml config --quiet" in workflow
+    assert "build-control-plane-image.sh" not in workflow
+    assert "build-node-image.sh" not in workflow
 
     dockerfile = Path("deploy/Dockerfile.control-plane").read_text()
     assert "FROM node:22.23.2-bookworm-slim AS web" in dockerfile
