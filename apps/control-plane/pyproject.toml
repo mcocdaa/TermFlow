@@ -19,7 +19,7 @@ dependencies = [
   "sqlalchemy[asyncio]>=2.1.9,<3",
   "termflow-protocol",
   "typer>=0.15,<1",
-  "uvicorn[standard]>=0.54.0,<1",
+  "uvicorn[standard]>=0.58.0,<1",
 ]
 
 [project.scripts]
