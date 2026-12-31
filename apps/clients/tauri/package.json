@@ -15,7 +15,7 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
-    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-clipboard-manager": "2.5.0",
     "@tauri-apps/plugin-deep-link": "2.6.3",
     "@tauri-apps/plugin-opener": "2.7.3",
@@ -25,13 +25,13 @@
     "@termflow/client-contracts": "0.2.0",
     "@termflow/client-ui": "0.2.0",
     "@termflow/design-tokens": "0.2.0",
-    "vue": "^3.5.46",
+    "vue": "^3.5.48",
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.12.6",
-    "@types/node": "^22.20.7",
-    "@vitejs/plugin-vue": "^6.0.11",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "^22.20.8",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "jsdom": "^25.0.1",
     "typescript": "^5.7.0",
