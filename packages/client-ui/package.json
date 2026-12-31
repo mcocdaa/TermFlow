@@ -37,19 +37,19 @@
     "typecheck": "vue-tsc --project tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@lucide/vue": "^1.78.0",
+    "@lucide/vue": "^1.96.0",
     "@termflow/client-contracts": "0.2.0",
     "@termflow/client-core": "0.2.0",
     "@termflow/design-tokens": "0.2.0",
     "@xterm/xterm": "^6.0.0",
     "qrcode": "1.5.4",
-    "vue": "^3.5.46",
+    "vue": "^3.5.48",
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/qrcode": "1.5.6",
-    "@vitejs/plugin-vue": "^6.0.11",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "jsdom": "^25.0.1",
     "typescript": "^5.7.0",
